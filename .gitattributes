@@ -1,0 +1,11 @@
+# Normalize all text files to LF in the repository and on checkout,
+# so Windows contributors don't introduce CRLF churn.
+* text=auto eol=lf
+
+# Windows batch files only run reliably with Windows line endings.
+*.bat text eol=crlf
+
+# Shell scripts must keep LF, or Linux and Mac refuse to run them.
+*.sh text eol=lf
+
+*.png binary

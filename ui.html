@@ -1,0 +1,2246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Cron Pipeline</title>
+<style>
+:root {
+  --paper: #F3F6FA;
+  --surface: #FFFFFF;
+  --ink: #14213D;
+  --muted: #55647B;
+  --line: #D3DCE8;
+  --accent: #1746D1;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #E8EEFC;
+  --ok: #16734A;
+  --ok-soft: #E3F4EB;
+  --bad: #B92C17;
+  --bad-soft: #FCE9E5;
+  --hold: #8A5A00;
+  --hold-soft: #FBF0D9;
+  --radius: 10px;
+  --measure: 40rem;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html { font-size: 16px; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); line-height: 1.5; }
+h1, h2, h3, p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+[hidden] { display: none !important; }
+
+.top { display: flex; align-items: center; gap: 1rem; padding: .9rem 2rem; background: var(--ink); color: #fff; }
+.top .brand { font-size: 1.15rem; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; }
+.top .where { color: #B9C4D8; font-size: .9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top .spacer { flex: 1; }
+.top button { background: transparent; border: 1px solid #56658A; color: #fff; padding: .4rem .9rem; border-radius: 8px; cursor: pointer; }
+.top button:hover { background: #23335A; }
+.top .ver { color: #8E9BB5; font-size: .8rem; }
+.top button.upd { background: #fff; color: var(--ink); border-color: #fff; font-weight: 600; }
+.top button.upd:hover { background: #E4EAF6; }
+.top button[hidden] { display: none; }
+
+main { max-width: 1040px; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+.banner { background: var(--hold-soft); color: #5B3B00; border: 1px solid #E8CF95; border-radius: var(--radius); padding: .5rem 1rem; margin-bottom: 1rem; font-size: .92rem; }
+.banner.bad { background: var(--bad-soft); color: #7A1D0F; border-color: #EFB8AD; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); padding: .55rem 1rem; cursor: pointer; font-weight: 550; white-space: nowrap; }
+.btn:hover { border-color: #9FB0C8; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { background: #0F38B4; }
+.btn.big { padding: .8rem 1.5rem; font-size: 1.05rem; }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--accent); padding-left: .4rem; padding-right: .4rem; }
+.btn.quiet:hover { text-decoration: underline; }
+.btn.danger { color: var(--bad); }
+.btn[disabled] { opacity: .55; cursor: default; }
+
+/* Home: the timetable */
+.home-head { display: flex; align-items: center; gap: 1rem; margin: 1.75rem 0 .75rem; flex-wrap: wrap; }
+.home-head > div { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; }
+.home-head h1 { font-size: 1.3rem; letter-spacing: -.01em; line-height: 1.2; }
+.home-head p { color: var(--muted); font-size: .92rem; }
+.home-head .spacer { flex: 1; }
+.board { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.row { display: grid; grid-template-columns: 6.25rem minmax(0, 1fr) auto; gap: 0 1.25rem; padding: 1.1rem 1.5rem; align-items: start; border-top: 1px solid var(--line); }
+.row .clock { grid-row: 1 / span 4; }
+.row .result, .row .why { grid-column: 2 / -1; }
+.row:first-child { border-top: 0; }
+.row.s-bad { background: #FFF9F7; }
+.row.off .clock, .row.off .jobname { color: #8A97AB; }
+.row.flash { animation: flash 1.2s ease-out; }
+@keyframes flash { from { background: var(--accent-soft); } }
+
+/* The day at a glance */
+.day24 { background: var(--ink); color: #fff; border-radius: var(--radius); padding: .8rem 1.5rem .7rem; }
+.day24 h2 { font-size: .88rem; font-weight: 600; color: #C8D3E6; }
+.track { position: relative; height: 4.3rem; margin: 0 1.25rem; }
+/* The day runs left to right in every language, like the numbers on it. */
+.track, .hours { direction: ltr; }
+.track::before { content: ""; position: absolute; left: 0; right: 0; top: 2.6rem; height: 4px; border-radius: 2px; background: #33446B; }
+.track .past { position: absolute; left: 0; top: 2.6rem; height: 4px; border-radius: 2px; background: #6F86B8; }
+.pin { position: absolute; top: .45rem; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: .3rem; font-variant-numeric: tabular-nums; border: 0; background: transparent; padding: 0; cursor: pointer; font: inherit; }
+.pin b { font-size: .9rem; font-weight: 650; background: #fff; color: var(--ink); padding: .05rem .5rem; border-radius: 6px; white-space: nowrap; }
+.pin:hover b { background: #DCE6FB; }
+.pin i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--ink); background: #9FB0C8; margin-top: .3rem; }
+.pin.ok i { background: #3CCB86; } .pin.bad i { background: #FF7A62; } .pin.run i { background: #7FA2FF; } .pin.off b { background: #4A5B80; color: #C8D3E6; }
+.nowline { position: absolute; top: 2.1rem; height: 1.2rem; width: 2px; background: #FFD166; transform: translateX(-50%); }
+.nowline span { position: absolute; top: 1.3rem; left: 50%; transform: translateX(-50%); font-size: .78rem; color: #FFD166; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hours { position: relative; height: 1.1rem; margin: -.95rem 1.25rem 0; font-size: .78rem; color: #8FA0C0; font-variant-numeric: tabular-nums; }
+.hours span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+
+/* On and off switch */
+.switch { display: inline-flex; align-items: center; gap: .55rem; border: 0; background: transparent; cursor: pointer; padding: .2rem; font-weight: 600; font-size: .92rem; color: var(--muted); }
+.switch .knob { width: 2.9rem; height: 1.6rem; border-radius: 999px; background: #B4C0D2; position: relative; flex: none; }
+.switch .knob::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: calc(1.6rem - 6px); height: calc(1.6rem - 6px); border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(20, 33, 61, .35); }
+.switch[aria-checked=true] { color: var(--ok); }
+.switch[aria-checked=true] .knob { background: var(--ok); }
+.switch[aria-checked=true] .knob::after { inset-inline-start: calc(100% - 1.6rem + 3px); }
+.side { display: flex; flex-direction: column; align-items: flex-end; }
+
+/* How it works, on the first screen */
+.how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1.6rem 0 1.4rem; padding: 0; list-style: none; counter-reset: how; }
+.how li { counter-increment: how; background: var(--paper); border-radius: 8px; padding: 1rem 1.1rem; margin: 0; }
+.how li::before { content: counter(how); display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 650; margin-bottom: .6rem; }
+.how b { display: block; }
+.how span { color: var(--muted); font-size: .92rem; }
+.clock { font-size: 2rem; font-weight: 650; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.clock small { display: block; font-size: .8rem; font-weight: 500; letter-spacing: 0; color: var(--muted); margin-top: .3rem; line-height: 1.3; }
+.jobname { font-size: 1.15rem; font-weight: 650; letter-spacing: -.01em; line-height: 1.35; overflow-wrap: anywhere; }
+.sub { color: var(--muted); font-size: .92rem; margin-top: .1rem; }
+.result { margin-top: .6rem; display: flex; gap: .5rem .6rem; align-items: center; flex-wrap: wrap; }
+.result .acts { margin-inline-start: auto; }
+.tag { display: inline-block; padding: .12rem .6rem; border-radius: 999px; font-size: .85rem; font-weight: 600; }
+.tag.ok { background: var(--ok-soft); color: var(--ok); }
+.tag.bad { background: var(--bad-soft); color: var(--bad); }
+.tag.hold { background: var(--hold-soft); color: var(--hold); }
+.tag.run { background: var(--accent-soft); color: var(--accent); }
+.tag.none { background: #EDF1F6; color: var(--muted); }
+.why { font-size: .9rem; color: var(--bad); margin-top: .5rem; overflow-wrap: anywhere; max-width: 70ch; }
+.why .btn { padding: 0 .2rem; font-size: inherit; }
+.acts { display: flex; flex-wrap: wrap; gap: .4rem; }
+.acts .btn { padding: .35rem .7rem; font-size: .9rem; }
+
+.empty { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 2rem 2.25rem; }
+.empty h1 { font-size: 1.9rem; letter-spacing: -.02em; line-height: 1.15; }
+.empty p { margin-top: .7rem; color: var(--muted); max-width: 68ch; }
+.empty ul { margin: .5rem 0 0; padding-inline-start: 1.2rem; color: var(--ink); }
+.empty li { margin: .25rem 0; }
+
+/* Setup */
+.setup { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.rail { position: sticky; top: 1.5rem; }
+.rail h2 { font-size: 1.05rem; margin-bottom: .5rem; }
+.rail ol { list-style: none; margin: 0; padding: 0; }
+.rail li { margin: 0; }
+.rail button { width: 100%; text-align: start; display: flex; gap: .7rem; align-items: center; padding: .4rem .5rem; border: 0; background: transparent; border-radius: 8px; cursor: pointer; color: var(--muted); }
+.rail button[disabled] { cursor: default; }
+.rail .num { width: 1.7rem; height: 1.7rem; flex: none; border-radius: 50%; border: 1.5px solid #B4C0D2; display: grid; place-items: center; font-size: .85rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.rail .now { color: var(--ink); font-weight: 650; background: var(--surface); }
+.rail .now .num { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rail .done .num { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.rail .done { color: var(--ink); }
+.pane { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.6rem 2rem; }
+/* The setup card fills the window, and its buttons stay at the bottom edge, so Next is always in the same place. */
+.setup .pane { display: flex; flex-direction: column; min-height: calc(100vh - 8.8rem); padding-bottom: 0; }
+.setup .pane > .foot { position: sticky; bottom: 0; z-index: 2; margin: auto -2rem 0; padding: .8rem 2rem; background: var(--surface); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); }
+.setup .pane > .msg { scroll-margin-bottom: 6rem; }
+@media (prefers-reduced-motion: reduce) { .row.flash { animation: none; } }
+.setup .pane > :nth-last-child(2) { margin-bottom: 1.5rem; }
+.pane h1 { font-size: 1.5rem; letter-spacing: -.02em; line-height: 1.2; }
+.pane .lead { color: var(--muted); margin-top: .4rem; max-width: var(--measure); }
+.fields { margin-top: 1.25rem; display: grid; gap: 1rem; max-width: var(--measure); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) 8rem; gap: 1rem; }
+.two.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+label.f { display: block; }
+label.f > span { display: block; font-weight: 600; margin-bottom: .3rem; }
+label.f > small, .hint { display: block; color: var(--muted); font-size: .86rem; line-height: 1.4; margin-top: .3rem; max-width: var(--measure); }
+input[type=text], input[type=password], input[type=time], input[type=number], select {
+  width: 100%; padding: .5rem .7rem; border: 1.5px solid #B4C0D2; border-radius: 8px; background: #fff; }
+label.f > span.pw { display: flex; gap: .5rem; margin: 0; font-weight: inherit; }
+.pw input { flex: 1; min-width: 0; }
+.pw .btn { flex: none; min-width: 4.5rem; }
+input:focus, select:focus { border-color: var(--accent); outline: 3px solid var(--accent-soft); }
+input.err { border-color: var(--bad); }
+.msg { margin-top: 1rem; padding: .65rem 1rem; border-radius: 8px; max-width: var(--measure); }
+.msg.hold { background: var(--hold-soft); color: #5B3B00; }
+.msg .btn { margin-top: .5rem; }
+.msg.ok { background: var(--ok-soft); color: #0E5234; }
+.msg.bad { background: var(--bad-soft); color: #7A1D0F; }
+.msg.info { background: var(--accent-soft); color: #12307F; }
+.msg details { margin-top: .5rem; font-size: .85rem; }
+.msg pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: .8rem; margin: .4rem 0 0; }
+.choices { display: grid; gap: .6rem; margin-top: 1.25rem; max-width: var(--measure); }
+.choice { display: flex; gap: .7rem; align-items: flex-start; text-align: start; width: 100%; padding: .75rem .9rem; border: 1.5px solid #B4C0D2; border-radius: var(--radius); background: #fff; cursor: pointer; }
+.choice .tag { margin-top: .4rem; font-size: .78rem; }
+.choice:hover { border-color: #7E91AF; }
+.choice.on { border-color: var(--accent); background: var(--accent-soft); }
+.choice .dot { width: 1.15rem; height: 1.15rem; margin-top: .2rem; flex: none; border-radius: 50%; border: 1.5px solid #7E91AF; background: #fff; }
+.choice.on .dot { border: .36rem solid var(--accent); }
+.choice b { display: block; }
+.choice span.d { display: block; color: var(--muted); font-size: .88rem; line-height: 1.4; margin-top: .1rem; }
+.choice > span:last-child { min-width: 0; }
+.choice span.d { overflow-wrap: anywhere; }
+.choices { grid-template-columns: minmax(0, 1fr); }
+/* Short choices sit side by side, so a whole step fits in the window. */
+.choices.cols { grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); }
+.pane h2.subhead { font-size: 1.1rem; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line, #D9E0EA); max-width: var(--measure); }
+.pane h2.subhead + .lead { margin-top: .35rem; }
+.pane h2.subhead ~ .choices { margin-top: 1rem; }
+.days { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
+.day { min-width: 3.4rem; padding: .4rem .6rem; border: 1.5px solid #B4C0D2; border-radius: 8px; background: #fff; cursor: pointer; font-weight: 600; }
+.day.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.timepick { display: flex; align-items: center; gap: .5rem; margin-top: .4rem; }
+.timepick select { width: auto; font-size: 1.5rem; font-weight: 650; padding: .25rem .5rem; font-variant-numeric: tabular-nums; }
+.timepick b { font-size: 1.5rem; }
+.timepick .ampm { margin-inline-start: .6rem; color: var(--muted); }
+.rail .done .num { font-size: 0; }
+.rail .done .num::after { content: "\2713"; font-size: .9rem; }
+.foot { display: flex; gap: .7rem; margin-top: 1.5rem; align-items: center; flex-wrap: wrap; }
+.foot .spacer { flex: 1; }
+
+.drop { margin-top: 1.25rem; border: 2px dashed #9FB0C8; border-radius: var(--radius); padding: 1.5rem; text-align: center; background: #FAFCFE; max-width: var(--measure); }
+.drop.has { display: flex; align-items: center; gap: 1rem; padding: .7rem 1rem; text-align: start; }
+.drop.has p { margin: 0; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop p { color: var(--muted); margin-top: .5rem; font-size: .92rem; }
+.files { list-style: none; margin: .75rem 0 0; padding: 0; max-width: var(--measure); }
+.files li { display: flex; align-items: center; gap: .8rem; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: 8px; margin-top: .4rem; background: #fff; }
+.files .n { width: 1.9rem; height: 1.9rem; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 650; font-size: .85rem; }
+.files .name { flex: 1; overflow-wrap: anywhere; font-weight: 550; }
+.files .btn { padding: .25rem .55rem; font-size: .88rem; }
+
+.review { margin-top: 1.25rem; max-width: var(--measure); border-top: 1px solid var(--line); }
+.review > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr) auto; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); align-items: start; }
+.review dt { color: var(--muted); }
+.review dd { margin: 0; overflow-wrap: anywhere; }
+.review ol { margin: 0; padding-inline-start: 1.2rem; }
+
+.donelist { margin: 1.2rem 0 0; padding-inline-start: 1.2rem; max-width: 60ch; }
+.donelist li { margin: .3rem 0; }
+
+/* Log */
+.loghead { display: flex; gap: .6rem 1rem; align-items: flex-end; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.loghead h1 { font-size: 1.5rem; letter-spacing: -.02em; line-height: 1.2; }
+.loghead .spacer { flex: 1; }
+.logwrap { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.runs { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; max-height: 70vh; overflow-y: auto; }
+.runs button { display: block; width: 100%; text-align: start; padding: .7rem .9rem; border: 0; border-top: 1px solid var(--line); background: transparent; cursor: pointer; }
+.runs button:first-child { border-top: 0; }
+.runs button.on { background: var(--accent-soft); }
+.runs .when { font-weight: 600; font-size: .95rem; display: block; margin-top: .25rem; }
+.explain { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem 1.25rem; margin-bottom: 1rem; }
+.explain h2 { font-size: 1.1rem; }
+.explain p { margin-top: .4rem; max-width: 70ch; }
+.steps { list-style: none; margin: 1rem 0; padding: 0; max-width: 34rem; }
+.steps li { display: flex; align-items: center; gap: .7rem; padding: .5rem 0; border-top: 1px solid var(--line); margin: 0; }
+.steps li:first-child { border-top: 0; }
+.steps .sub { margin: 0; margin-inline-start: auto; }
+.steps .mark { width: 1.6rem; height: 1.6rem; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: .9rem; background: var(--ok); }
+.steps .mark::after { content: "\2713"; }
+.steps .bad .mark { background: var(--bad); } .steps .bad .mark::after { content: "\2715"; }
+.steps .bad b, .steps .bad .sub { color: var(--bad); }
+.steps .run .mark { background: var(--accent); } .steps .run .mark::after { content: "\2026"; }
+.steps .hold .mark { background: #D09A2B; } .steps .hold .mark::after { content: "?"; }
+.fulllog summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: .4rem 0; }
+.fulllog pre { margin-top: .5rem; }
+.donelist { list-style: none; padding-inline-start: 0 !important; }
+.donelist li { display: flex; gap: .6rem; align-items: baseline; }
+.donelist li::before { content: "\2713"; color: var(--ok); font-weight: 700; }
+.explain .errline { font-family: var(--mono); font-size: .85rem; background: var(--bad-soft); color: #7A1D0F; padding: .5rem .7rem; border-radius: 6px; margin-top: .6rem; overflow-wrap: anywhere; }
+pre.log { margin: 0; background: #0F1A30; color: #D7E0F0; border-radius: var(--radius); padding: 1rem 1.1rem; font-family: var(--mono); font-size: .8rem; line-height: 1.55; overflow: auto; max-height: 62vh; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre.log .e { background: #6B1D12; color: #FFE3DD; display: inline-block; width: 100%; }
+pre.log .m { color: #8FB4FF; font-weight: 600; }
+pre.log .f { color: #F2C66B; font-weight: 600; }
+
+/* Dialog and toast */
+.veil { position: fixed; inset: 0; background: rgba(20, 33, 61, .55); display: grid; place-items: center; padding: 1.5rem; z-index: 10; }
+.dialog { background: #fff; border-radius: 12px; padding: 1.6rem 1.75rem; max-width: 30rem; width: 100%; }
+.dialog h2 { font-size: 1.25rem; }
+.dialog p { margin-top: .6rem; color: var(--muted); }
+.dialog .foot { margin-top: 1.4rem; justify-content: flex-end; }
+#toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); background: var(--ink); color: #fff; padding: .7rem 1.1rem; border-radius: 8px; max-width: min(90vw, 40rem); z-index: 20; }
+#toast.bad { background: var(--bad); }
+
+@media (max-width: 800px) {
+  html { font-size: 16px; }
+  main { padding: 1.25rem 1rem 4rem; }
+  .top { padding: .8rem 1rem; flex-wrap: wrap; }
+  .row { grid-template-columns: 1fr; gap: .8rem; }
+  .acts { justify-content: flex-start; }
+  .side { align-items: flex-start; }
+  .how { grid-template-columns: 1fr; }
+  .pin b { font-size: .8rem; padding: 0 .3rem; }
+  .setup, .logwrap { grid-template-columns: 1fr; }
+  .rail { position: static; }
+  .rail ol { display: flex; flex-wrap: wrap; gap: .2rem; }
+  .rail button span.t { display: none; }
+  .rail .now span.t { display: inline; }
+  .pane { padding: 1.25rem 1.1rem; }
+  .setup .pane { min-height: 0; }
+  .setup .pane > .foot { margin-inline: -1.1rem; padding-inline: 1.1rem; }
+  .rail h2, .rail .prog { display: inline-flex; margin: 0 0 .4rem; margin-inline-end: .75rem; }
+  .rail .prog .bar { display: none; }
+  .review > div { grid-template-columns: 1fr; gap: .2rem; }
+  .empty { padding: 1.4rem 1.25rem; }
+  .result .acts { margin-inline-start: 0; }
+  .row .clock { grid-row: auto; }
+  .row .result, .row .why { grid-column: auto; }
+  .runs { display: flex; overflow-x: auto; max-height: none; }
+  .runs button { border-top: 0; border-inline-end: 1px solid var(--line); min-width: 11rem; }
+}
+@media (max-width: 560px) {
+  .two, .two.even { grid-template-columns: 1fr; }
+  .top .where, .top .ver { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .choice, .day { transition: background-color .12s, border-color .12s; }
+}
+.prog { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; color: var(--muted); font-size: .86rem; margin: 0 0 .9rem; padding: 0 .5rem; font-variant-numeric: tabular-nums; }
+.prog .bar { flex-basis: 100%; height: 6px; border-radius: 3px; background: #DDE4EE; overflow: hidden; }
+.prog .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.prog span:first-child { font-weight: 600; color: var(--ink); margin-inline-end: auto; }
+.rail h2 { padding: 0 .5rem; }
+/* The one thing to know or do next. It is the headline of the home screen. */
+.focus { display: flex; align-items: center; gap: .75rem 1.5rem; flex-wrap: wrap; background: var(--ok-soft); border: 1px solid #BFE3CF; border-radius: var(--radius); padding: 1rem 1.4rem; margin-bottom: 1rem; }
+.focus > div { flex: 1; min-width: 15rem; }
+.focus h2 { font-size: 1.5rem; letter-spacing: -.02em; line-height: 1.25; }
+.focus p { color: #2C4A3B; margin-top: .15rem; }
+.focus.bad { background: var(--bad-soft); border-color: #EFB8AD; }
+.focus.bad p { color: #7A1D0F; }
+.focus.draft, .focus.busy { background: var(--accent-soft); border-color: #C5D3F6; }
+.focus.draft h2 { font-size: 1.15rem; }
+.focus.draft p, .focus.busy p { color: #2A3F78; }
+.focus.idle { background: var(--surface); border-color: var(--line); }
+.focus.idle p { color: var(--muted); }
+details.more { margin-top: .7rem; max-width: var(--measure); color: var(--muted); }
+details.more summary { cursor: pointer; font-weight: 600; color: var(--accent); width: fit-content; }
+details.more p { margin-top: .4rem; }
+#toast { display: flex; align-items: center; gap: 1rem; }
+#toast[hidden] { display: none; }
+/* Arabic: the page reads right to left. Names of files, servers, paths and SQL stay left to right. */
+[dir=rtl] body { line-height: 1.7; }
+[dir=rtl] * { letter-spacing: 0 !important; }
+[dir=rtl] input[data-bind]:not([data-bind=name]) { direction: ltr; text-align: right; }
+[dir=rtl] input[data-bind]:placeholder-shown { direction: rtl; }
+[dir=rtl] pre, [dir=rtl] .errline { direction: ltr; text-align: left; }
+[dir=rtl] .timepick { direction: ltr; justify-content: flex-end; }
+[dir=rtl] .choice span.d, [dir=rtl] .review dd, [dir=rtl] .hint { unicode-bidi: plaintext; }
+#toast button { border: 1px solid rgba(255,255,255,.6); background: transparent; color: #fff; border-radius: 6px; padding: .2rem .7rem; cursor: pointer; font: inherit; flex: none; }
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand">SQL Cron Pipeline</span>
+  <span class="where" id="where"></span>
+  <span class="spacer"></span>
+  <span class="ver" id="ver"></span>
+  <button type="button" data-act="update" id="updBtn" class="upd" hidden>Restart to update</button>
+  <button type="button" data-act="lang" id="langBtn" data-raw lang="ar" dir="rtl">العربية</button>
+  <button type="button" data-act="home" id="homeBtn" hidden>My jobs</button>
+  <button type="button" data-act="quit">Close program</button>
+</header>
+<main id="app" aria-live="polite"><p>Loading…</p></main>
+<div id="modal"></div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+"use strict";
+/* ---------- Arabic ----------
+   Every sentence the screens can show, in Arabic. The screens are written in English; this block
+   turns them into Arabic as they are drawn. WORDS holds fixed sentences, RULES holds sentences
+   that carry a name, a number, a date or a path.
+   To correct a translation, change the Arabic on the right-hand side only. The English on the
+   left must stay exactly as the program writes it.
+   Machine-written: a native reader should look it over before the program is published. */
+const ARABIC = (() => {
+  // Keeps a name, path or other left-to-right value in one piece inside an Arabic sentence.
+  const iso = (x) => "\u2068" + x + "\u2069";
+  const cat = new Intl.PluralRules("ar");
+  // Arabic counts things in several ways: one, two, 3 to 10, and 11 and up.
+  function count(n, f, after) {
+    n = +n;
+    const c = cat.select(n);
+    if (c === "one") return f.one;
+    if (c === "two") return after ? f.two2 : f.two;
+    if (c === "few" || c === "zero") return n + " " + f.few;
+    return n + " " + f.many;
+  }
+  const MINUTE = { one: "دقيقة واحدة", two: "دقيقتان", two2: "دقيقتين", few: "دقائق", many: "دقيقة" };
+  const HOUR = { one: "ساعة واحدة", two: "ساعتان", two2: "ساعتين", few: "ساعات", many: "ساعة" };
+  const DAY = { one: "يوم واحد", two: "يومان", two2: "يومين", few: "أيام", many: "يوماً" };
+  const FILE = { one: "ملف SQL واحد", two: "ملفا SQL", two2: "ملفَي SQL", few: "ملفات SQL", many: "ملف SQL" };
+  const UNIT = { minute: MINUTE, hour: HOUR, day: DAY };
+
+  const DAYS = { monday: "الإثنين", tuesday: "الثلاثاء", wednesday: "الأربعاء", thursday: "الخميس", friday: "الجمعة", saturday: "السبت", sunday: "الأحد",
+    mon: "الإثنين", tue: "الثلاثاء", wed: "الأربعاء", thu: "الخميس", fri: "الجمعة", sat: "السبت", sun: "الأحد" };
+  const MONTHS = { january: "يناير", february: "فبراير", march: "مارس", april: "أبريل", may: "مايو", june: "يونيو", july: "يوليو",
+    august: "أغسطس", september: "سبتمبر", october: "أكتوبر", november: "نوفمبر", december: "ديسمبر" };
+  const dayName = (w) => DAYS[w.toLowerCase()] || w;
+
+  // "today", "tomorrow", "Monday 3 January", "Monday 3 January 2027"
+  function dayWord(s) {
+    if (s === "today") return "اليوم";
+    if (s === "tomorrow") return "غداً";
+    if (s === "yesterday") return "أمس";
+    const m = /^(\w+) (\d+) (\w+)(?: (\d{4}))?$/.exec(s);
+    return m ? dayName(m[1]) + " " + m[2] + " " + (MONTHS[m[3].toLowerCase()] || m[3]) + (m[4] ? " " + m[4] : "") : s;
+  }
+  // "today at 02:00"
+  function when(s) {
+    const m = /^(.+) at (\d\d:\d\d)$/.exec(s);
+    return m ? dayWord(m[1]) + " الساعة " + m[2] : s;
+  }
+  // "Every day", "Monday to Friday", "every Monday", "on Mon, Wed"
+  function days(s) {
+    const t = s.toLowerCase().replace(/^on /, "");
+    if (t === "every day") return "كل يوم";
+    if (t === "monday to friday") return "من الإثنين إلى الجمعة";
+    if (t === "saturday and sunday") return "السبت والأحد";
+    const m = /^every (\w+)$/.exec(t);
+    if (m) return "كل يوم " + dayName(m[1]).replace(/^ال/, "");
+    if (/^\w{3}(, \w{3})*$/.test(t)) return "أيام " + t.split(", ").map(dayName).join(" و");
+    return s;
+  }
+  // "in 8 hours", "5 minutes ago", "in a moment"
+  function fromNow(s) {
+    if (s === "in a moment") return "بعد لحظات";
+    if (s === "a moment ago") return "منذ لحظات";
+    let m = /^in (\d+) (minute|hour|day)s?$/.exec(s);
+    if (m) return "بعد " + count(m[1], UNIT[m[2]], true);
+    m = /^(\d+) (minute|hour|day)s? ago$/.exec(s);
+    return m ? "منذ " + count(m[1], UNIT[m[2]], true) : s;
+  }
+  // "midnight", "noon", "2:30 in the morning"
+  function clockWords(s) {
+    if (s === "midnight") return "منتصف الليل";
+    if (s === "noon") return "الظهر";
+    const m = /^(\d+:\d\d) in the (morning|afternoon|evening)$/.exec(s);
+    return m ? m[1] + " " + { morning: "صباحاً", afternoon: "بعد الظهر", evening: "مساءً" }[m[2]] : s;
+  }
+  // "PostgreSQL, SQL Server and MySQL or MariaDB"
+  const list = (s) => s.replace("MySQL or MariaDB", "MySQL أو MariaDB").replace(/ and /g, " و").replace(/, /g, "، ");
+
+  const WORDS = {
+    // top bar and general
+    "Loading…": "جارٍ التحميل…",
+    "My jobs": "مهامي",
+    "Close program": "إغلاق البرنامج",
+    "Restart to update": "أعد التشغيل للتحديث",
+    "Update available": "يتوفر تحديث",
+    "Close": "إغلاق",
+    "Show": "إظهار",
+    "Hide": "إخفاء",
+    "Filled in from what you pasted. Check each box.": "تمت تعبئة الخانات مما لصقته. راجع كل خانة.",
+    "Leave without saving?": "المغادرة دون حفظ؟",
+    "The changes on this screen are not saved yet and would be lost.": "التعديلات في هذه الشاشة لم تُحفظ بعد وستضيع.",
+    "Leave": "مغادرة",
+    "Added in name order. Use Up and Down to change the order.": "أُضيفت الملفات بترتيب أسمائها. استخدم «أعلى» و«أسفل» لتغيير الترتيب.",
+    "Cancel": "إلغاء",
+    "OK": "حسناً",
+    "closed": "مغلق",
+    "on this computer": "على هذا الجهاز",
+    "this job": "هذه المهمة",
+    "Something went wrong.": "حدث خطأ ما.",
+    "The program is not answering. It may have been closed. Start it again to continue.": "البرنامج لا يستجيب. ربما أُغلق. شغّله من جديد للمتابعة.",
+    "MySQL or MariaDB": "MySQL أو MariaDB",
+    "Linux or Mac": "Linux أو Mac",
+    "the computer is switched on and you are signed in to Windows": "الجهاز يعمل وأنت مسجّل الدخول إلى Windows",
+    "the computer is switched on": "الجهاز يعمل",
+
+    // unfinished job
+    "Continue": "متابعة",
+    "Throw it away": "احذفها",
+    "Throw away the unfinished job?": "حذف المهمة غير المكتملة؟",
+    "The answers you typed for it are removed. Nothing else changes.": "تُحذف الإجابات التي كتبتها لها. ولا يتغير أي شيء آخر.",
+    "Kept as an unfinished job. Continue it from this screen whenever you like.": "حُفظت كمهمة غير مكتملة. أكملها من هذه الشاشة متى شئت.",
+    "Passwords are never kept, so type the database password again.": "كلمات المرور لا تُحفظ أبداً، فاكتب كلمة مرور قاعدة البيانات من جديد.",
+    "Passwords are never kept, so type the password again.": "كلمات المرور لا تُحفظ أبداً، فاكتب كلمة المرور من جديد.",
+    "The SQL files were too large to keep, so add them again at the files step.": "ملفات SQL كانت أكبر من أن تُحفظ، فأضفها من جديد في خطوة الملفات.",
+
+    // home: the one thing to do next
+    "One job needs you": "مهمة واحدة تحتاج إليك",
+    "See what happened": "اعرف ما حدث",
+    "is switched on, but it is missing from the computer's schedule, so it will not run.": "مفعّلة، لكنها غير موجودة في جدول الجهاز، لذلك لن تعمل.",
+    "Put it back": "أعدها إلى الجدول",
+    "Nothing to do. This screen updates by itself.": "لا شيء مطلوب منك. هذه الشاشة تتحدّث تلقائياً.",
+    "Watch it": "تابعها",
+    "Nothing needs you right now": "لا شيء يحتاج إليك الآن",
+    "Next run:": "التشغيل القادم:",
+    "Nothing is scheduled": "لا توجد مهام مجدولة",
+    "Every job is switched off. Switch one on below when you are ready.": "كل المهام متوقفة. فعّل إحداها من الأسفل عندما تكون جاهزاً.",
+
+    // home
+    "Test mode. Nothing is added to this computer's real schedule.": "وضع الاختبار. لا يُضاف أي شيء إلى الجدول الحقيقي لهذا الجهاز.",
+    "Run your SQL files on a schedule": "شغّل ملفات SQL في مواعيد محددة",
+    "Answer a few questions": "أجب عن بضعة أسئلة",
+    "Which database, what time, and whether you want an email.": "أي قاعدة بيانات، وفي أي وقت، وهل تريد بريداً إلكترونياً.",
+    "Pick your SQL files": "اختر ملفات SQL",
+    "Put them in the order they should run.": "ضعها بالترتيب الذي يجب أن تعمل به.",
+    "Leave it to run": "اتركها تعمل",
+    "Come back here any time to see whether it worked.": "عُد إلى هنا في أي وقت لترى هل نجحت.",
+    "It takes about five minutes. Have these ready:": "يستغرق الأمر نحو خمس دقائق. جهّز ما يلي:",
+    "The database's name, and the user name and password you connect with": "اسم قاعدة البيانات، واسم المستخدم وكلمة المرور اللذان تتصل بهما",
+    "The SQL files you want to run": "ملفات SQL التي تريد تشغيلها",
+    "Start a new one instead": "ابدأ مهمة جديدة بدلاً منها",
+    "Set up my first job": "أنشئ مهمتي الأولى",
+    "It is switched on.": "وهي مفعّلة.",
+    "All of them are switched on.": "جميعها مفعّلة.",
+    "Set up a new job": "إنشاء مهمة جديدة",
+    "Today on this computer": "اليوم على هذا الجهاز",
+    "Nothing is scheduled for today": "لا شيء مجدول لليوم",
+    "midnight": "منتصف الليل",
+    "noon": "الظهر",
+    "Running now": "تعمل الآن",
+    "Has not run yet": "لم تعمل بعد",
+    "Worked": "نجحت",
+    "Failed": "فشلت",
+    "Not finished yet": "لم تنتهِ بعد",
+    "Did not finish": "لم تكتمل",
+    "Switched off": "متوقفة",
+    "Switched on": "مفعّلة",
+    "Not in the schedule": "خارج الجدول",
+    "This job is switched on, but it is missing from the computer's schedule, so it will not run.": "هذه المهمة مفعّلة، لكنها غير موجودة في جدول الجهاز، لذلك لن تعمل.",
+    "Run now": "شغّل الآن",
+    "See the log": "عرض السجل",
+    "Change": "تعديل",
+    "Delete": "حذف",
+    "Started. This screen updates by itself.": "بدأت. هذه الشاشة تتحدّث تلقائياً.",
+    "Switched off. It will not run until you switch it on.": "أُوقفت. لن تعمل حتى تفعّلها.",
+    "Switched on.": "فُعّلت.",
+    "Deleted.": "حُذفت.",
+    "This removes the job from the schedule and deletes its copies of the SQL files and its log. Your original files and your database are not touched. This cannot be undone.": "سيُزيل هذا المهمةَ من الجدول ويحذف نسخها من ملفات SQL وسجلّها. ملفاتك الأصلية وقاعدة بياناتك لا تُمسّ. لا يمكن التراجع عن هذا.",
+    "Delete the job": "احذف المهمة",
+
+    // why a run failed, in plain words
+    "The SQL stops too early. Something is missing at the end of a command.": "نص SQL ينتهي قبل أوانه. هناك شيء ناقص في نهاية أحد الأوامر.",
+    "The database user is not allowed to do this. Ask whoever manages the database for access.": "مستخدم قاعدة البيانات غير مسموح له بهذا. اطلب الصلاحية ممن يدير قاعدة البيانات.",
+    "It tried to add a row that already exists (a duplicate key).": "حاول إضافة صف موجود مسبقاً (مفتاح مكرر).",
+    "The database refused the saved user name or password.": "رفضت قاعدة البيانات اسم المستخدم أو كلمة المرور المحفوظين.",
+    "The database could not be reached. It may be switched off.": "تعذّر الوصول إلى قاعدة البيانات. ربما تكون متوقفة.",
+    "No password is saved for this database. Open the job with Change and type it in.": "لا توجد كلمة مرور محفوظة لهذه القاعدة. افتح المهمة من «تعديل» واكتبها.",
+    "There is no database with that name, or this user may not open it.": "لا توجد قاعدة بيانات بهذا الاسم، أو أن هذا المستخدم لا يحق له فتحها.",
+    "Could not connect to the database.": "تعذّر الاتصال بقاعدة البيانات.",
+    "A SQL command had an error.": "أحد أوامر SQL فيه خطأ.",
+    "The run stopped with a problem.": "توقف التشغيل بسبب مشكلة.",
+
+    // setup: frame
+    "Steps": "الخطوات",
+    "Change job": "تعديل المهمة",
+    "New job": "مهمة جديدة",
+    "Computer": "الجهاز",
+    "Database type": "نوع قاعدة البيانات",
+    "Connection": "الاتصال",
+    "Schedule": "الموعد",
+    "Email (optional)": "البريد (اختياري)",
+    "Email": "البريد",
+    "SQL files": "ملفات SQL",
+    "Check and finish": "المراجعة والإنهاء",
+    "Last step": "الخطوة الأخيرة",
+    "Download package": "تنزيل الحزمة",
+    "Save changes": "حفظ التعديلات",
+    "Create job": "إنشاء المهمة",
+    "Technical details": "تفاصيل تقنية",
+    "Continue without a working test": "المتابعة دون اختبار ناجح",
+    "Back": "رجوع",
+    "Stop for now": "توقف الآن وأكمل لاحقاً",
+    "Working…": "جارٍ العمل…",
+    "Next": "التالي",
+    "Good to know": "معلومة مفيدة",
+
+    // step 1
+    "Which computer will run the job?": "أي جهاز سيشغّل المهمة؟",
+    "I'll set everything up for you here: the schedule, the password, and the files.": "سأجهّز لك كل شيء هنا: الموعد وكلمة المرور والملفات.",
+    "You'll get a package to copy over, with short instructions. Better still, run this program on that computer.": "ستحصل على حزمة تنسخها إليه مع تعليمات قصيرة. والأفضل أن تشغّل هذا البرنامج على ذلك الجهاز.",
+    "Name for this job": "اسم المهمة",
+    "For example: Nightly sales report": "مثال: تقرير المبيعات الليلي",
+    "Only you see this name. It helps you tell jobs apart.": "هذا الاسم يظهر لك وحدك، ويساعدك على التمييز بين المهام.",
+    "This name is suggested for you. Keep it, or type your own, for example: Nightly sales report.": "هذا اسم مقترح. أبقِه أو اكتب اسماً من عندك، مثل: تقرير المبيعات الليلي.",
+    "Folder on the other computer where the package will go": "المجلد الذي ستوضع فيه الحزمة على الجهاز الآخر",
+    "The job needs to know where it will live. You can keep this suggestion.": "المهمة تحتاج إلى معرفة مكانها. يمكنك إبقاء هذا الاقتراح.",
+    "Please say which folder the package will go in.": "حدّد المجلد الذي ستوضع فيه الحزمة.",
+
+    // step 2
+    "Which database do you use?": "أي قاعدة بيانات تستخدم؟",
+    "If you are not sure, ask whoever set up the database, or look at the name of the tool you normally open it with.": "إن لم تكن متأكداً، اسأل من أعدّ قاعدة البيانات، أو انظر إلى اسم الأداة التي تفتحها بها عادةً.",
+    "Also used by Supabase, Amazon RDS for PostgreSQL and many others.": "تستخدمها أيضاً Supabase و Amazon RDS for PostgreSQL وغيرهما كثير.",
+    "Microsoft SQL Server, including SQL Server Express and Azure SQL.": "Microsoft SQL Server، ومنه SQL Server Express و Azure SQL.",
+    "MySQL and MariaDB work the same way here.": "MySQL و MariaDB يعملان هنا بالطريقة نفسها.",
+    "Use a different one": "استخدم برنامجاً آخر",
+    "If you are not sure, keep this suggestion. The instructions in the package say how to change it later.": "إن لم تكن متأكداً فأبقِ هذا الاقتراح. تعليمات الحزمة تشرح كيف تغيّره لاحقاً.",
+    "Found on this computer": "موجود على هذا الجهاز",
+    'install PostgreSQL (its "command line tools" are enough)': "ثبّت PostgreSQL (تكفي منه «command line tools»)",
+    'install Microsoft\'s free "sqlcmd" utility (search the web for "download sqlcmd")': "ثبّت أداة sqlcmd المجانية من Microsoft (ابحث في الإنترنت عن «download sqlcmd»)",
+    'install MySQL or MariaDB (the "client" part is enough)': "ثبّت MySQL أو MariaDB (يكفي منه جزء «client»)",
+    "Or type a different location": "أو اكتب مكاناً آخر",
+    "Check this location": "تحقق من هذا المكان",
+    "Look again": "ابحث من جديد",
+
+    // step 3
+    "These are the same details you use in any other database tool. Whoever set up the database can tell you them.": "هذه هي البيانات نفسها التي تستخدمها في أي أداة أخرى لقواعد البيانات. يستطيع من أعدّ قاعدة البيانات أن يخبرك بها.",
+    "Server": "الخادم",
+    "Database computer": "جهاز قاعدة البيانات",
+    "Use localhost if SQL Server is on the same computer as the job. For a named instance, write it like DBSERVER\\SQLEXPRESS.": "اكتب localhost إذا كان SQL Server على الجهاز نفسه الذي تعمل عليه المهمة. وللنسخة المسمّاة اكتبها هكذا: \u2068DBSERVER\\SQLEXPRESS\u2069",
+    "Use localhost if the database is on the same computer as the job.": "اكتب localhost إذا كانت قاعدة البيانات على الجهاز نفسه الذي تعمل عليه المهمة.",
+    "Port": "المنفذ",
+    "Usually left empty.": "يُترك فارغاً عادةً.",
+    "Database name": "اسم قاعدة البيانات",
+    "How to sign in": "طريقة تسجيل الدخول",
+    "With my Windows sign-in": "بحسابي في Windows",
+    "No password to store. Your Windows account needs access to the database.": "لا كلمة مرور تُحفظ. يجب أن يملك حسابك في Windows صلاحية الوصول إلى قاعدة البيانات.",
+    "With a database user name and password": "باسم مستخدم وكلمة مرور لقاعدة البيانات",
+    "Often called SQL Server authentication.": "تسمّى غالباً SQL Server authentication.",
+    "User name": "اسم المستخدم",
+    "Password": "كلمة المرور",
+    "Leave empty to keep the saved password": "اتركه فارغاً للإبقاء على كلمة المرور المحفوظة",
+    "Saved on this computer in PostgreSQL's own password file, so the job can connect when nobody is there. It is not shown again.": "تُحفظ على هذا الجهاز في ملف كلمات المرور الخاص بـ PostgreSQL، لتتمكن المهمة من الاتصال دون وجود أحد. ولن تُعرض مرة أخرى.",
+    "Saved on this computer in the job's own folder, so the job can connect when nobody is there. It is not shown again.": "تُحفظ على هذا الجهاز في مجلد المهمة نفسها، لتتمكن المهمة من الاتصال دون وجود أحد. ولن تُعرض مرة أخرى.",
+    "Test the connection": "اختبر الاتصال",
+    "The password is not put in the package. The instructions explain how to save it on the other computer.": "كلمة المرور لا توضع في الحزمة. التعليمات تشرح كيف تحفظها على الجهاز الآخر.",
+    "Please fill in the database computer.": "اكتب جهاز قاعدة البيانات.",
+    "Please fill in the database name.": "اكتب اسم قاعدة البيانات.",
+    "Please fill in the user name.": "اكتب اسم المستخدم.",
+
+    // step 4
+    "When should it run?": "متى يجب أن تعمل؟",
+    "Pick a quiet time, when nobody is using the database heavily.": "اختر وقتاً هادئاً لا يكون فيه ضغط على قاعدة البيانات.",
+    "Time of day": "الوقت",
+    "Hour": "الساعة",
+    "Minutes": "الدقائق",
+    "Hours go from 00 (midnight) to 23 (11 at night). This is the other computer's clock, which may differ from yours.": "الساعات من 00 (منتصف الليل) إلى 23 (11 ليلاً). هذه ساعة الجهاز الآخر، وقد تختلف عن ساعتك.",
+    "On which days": "في أي أيام",
+    "Days of the week": "أيام الأسبوع",
+    "Mon": "الإثنين", "Tue": "الثلاثاء", "Wed": "الأربعاء", "Thu": "الخميس", "Fri": "الجمعة", "Sat": "السبت", "Sun": "الأحد",
+    "Monday": "الإثنين", "Tuesday": "الثلاثاء", "Wednesday": "الأربعاء", "Thursday": "الخميس", "Friday": "الجمعة", "Saturday": "السبت", "Sunday": "الأحد",
+    "Every day": "كل يوم",
+    "Monday to Friday": "من الإثنين إلى الجمعة",
+    "Saturday and Sunday": "السبت والأحد",
+    "Switch it on straight away": "فعّلها فوراً",
+    "It will run at the next scheduled time.": "ستعمل في الموعد القادم.",
+    "Save it switched off": "احفظها متوقفة",
+    "Nothing runs until you switch it on from the job list.": "لن يعمل شيء حتى تفعّلها من قائمة المهام.",
+    "Please choose a time of day.": "اختر الوقت.",
+    "Please choose at least one day.": "اختر يوماً واحداً على الأقل.",
+
+    // step 5
+    "Do you want an email after it runs?": "هل تريد بريداً إلكترونياً بعد التشغيل؟",
+    "This step is optional. The email says whether the run worked.": "هذه الخطوة اختيارية. البريد يخبرك هل نجح التشغيل.",
+    "No email": "بدون بريد",
+    "You can always check the result in this program.": "يمكنك دائماً معرفة النتيجة من هذا البرنامج.",
+    "Only when a run fails": "عند فشل التشغيل فقط",
+    "Silence means it worked.": "عدم وصول بريد يعني أنها نجحت.",
+    "After every run": "بعد كل تشغيل",
+    "You'll see OK or FAILED in the subject each time.": "سترى OK أو FAILED في عنوان الرسالة كل مرة.",
+    "Send the email to": "أرسل البريد إلى",
+    "The email includes the last lines of the log, which contain your SQL commands. Only send it to people who may see them. For several people, separate the addresses with a comma.": "البريد يتضمن آخر أسطر السجل، وفيها أوامر SQL الخاصة بك. أرسله فقط إلى من يحق لهم رؤيتها. لعدة أشخاص، افصل بين العناوين بفاصلة إنجليزية (,).",
+    "Your email provider": "مزوّد بريدك",
+    "Choose one…": "اختر…",
+    "Outlook.com or Hotmail": "Outlook.com أو Hotmail",
+    "Microsoft 365 (work or school)": "Microsoft 365 (العمل أو الدراسة)",
+    "Another provider": "مزوّد آخر",
+    "The provider of the account that will send the email.": "مزوّد الحساب الذي سيُرسل منه البريد.",
+    "Send it from this address": "أرسله من هذا العنوان",
+    "The email account the report is sent from. It can be the same address as above.": "حساب البريد الذي يُرسل منه التقرير. يمكن أن يكون العنوان نفسه أعلاه.",
+    "Email server": "خادم البريد",
+    "Your provider's help pages call this the SMTP server.": "صفحات المساعدة لدى مزوّدك تسمّيه SMTP server.",
+    "Login name": "اسم الدخول",
+    "Usually the same as the address you send from.": "هو عادةً العنوان نفسه الذي ترسل منه.",
+    "Email password": "كلمة مرور البريد",
+    'Gmail, Outlook and many others need an "app password" here, which you create in your email account\'s security settings. Your normal password will be refused.': "Gmail و Outlook وكثير غيرهما يحتاج هنا إلى «كلمة مرور للتطبيقات» (app password) تنشئها من إعدادات الأمان في حساب بريدك. كلمة مرورك العادية ستُرفض.",
+    'This computer has no "mail" command, so it cannot send email yet. Ask whoever looks after it to set up outgoing mail. You can still save the job; it will note in the log that the email could not be sent.': "هذا الجهاز ليس فيه الأمر mail، فلا يستطيع إرسال البريد بعد. اطلب ممن يعتني به إعداد البريد الصادر. ما زال بإمكانك حفظ المهمة، وستسجّل في السجل أن البريد تعذّر إرساله.",
+    'The job uses that computer\'s own "mail" command, so nothing else is needed here.': "المهمة تستخدم الأمر mail الموجود على ذلك الجهاز، فلا حاجة إلى شيء آخر هنا.",
+    "Send a test email": "أرسل بريداً تجريبياً",
+    "Pressing Next also sends one, to make sure these details work.": "الضغط على «التالي» يرسل واحداً أيضاً للتأكد من صحة هذه البيانات.",
+    "The email password is not put in the package. The instructions explain where to save it.": "كلمة مرور البريد لا توضع في الحزمة. التعليمات تشرح أين تحفظها.",
+    "Please type the address to send the email to.": "اكتب العنوان الذي يُرسل إليه البريد.",
+    "Please choose your email provider.": "اختر مزوّد بريدك.",
+    "Please type the address the email is sent from.": "اكتب العنوان الذي يُرسل منه البريد.",
+    "Please fill in the email server, or choose your provider.": "اكتب خادم البريد أو اختر مزوّدك.",
+    "Please type the email password. Without it the email cannot be sent.": "اكتب كلمة مرور البريد. دونها لا يمكن إرسال البريد.",
+
+    // step 6
+    "Choose the SQL files": "اختر ملفات SQL",
+    "They run from top to bottom, and each one can use what the one before it made.": "تعمل من الأعلى إلى الأسفل، وكل ملف يستطيع استخدام ما أنشأه الملف الذي قبله.",
+    "Choose files": "اختر الملفات",
+    "or drag them here. Only files ending in .sql are accepted.": "أو اسحبها إلى هنا. تُقبل فقط الملفات التي ينتهي اسمها بـ \u2068.sql\u2069",
+    "If any file has an error, everything is undone and nothing is saved.": "إذا كان في أي ملف خطأ، يُلغى كل شيء ولا يُحفظ شيء.",
+    "If any file has an error, the job stops right there. MySQL can only undo row changes made since the last create, alter or drop command. Everything before such a command stays saved.": "إذا كان في أي ملف خطأ، تتوقف المهمة عنده. MySQL لا يستطيع التراجع إلا عن تغييرات الصفوف التي تمت بعد آخر أمر create أو alter أو drop. وكل ما سبق أمراً كهذا يبقى محفوظاً.",
+    "Up": "أعلى",
+    "Down": "أسفل",
+    "Remove": "إزالة",
+    "Please add at least one SQL file.": "أضف ملف SQL واحداً على الأقل.",
+
+    // step 7
+    "Check everything, then save": "راجع كل شيء ثم احفظ",
+    "Check everything, then create the job": "راجع كل شيء ثم أنشئ المهمة",
+    "Check everything, then download": "راجع كل شيء ثم نزّل الحزمة",
+    "Nothing has been changed on this computer yet.": "لم يتغير شيء على هذا الجهاز بعد.",
+    "You'll get one file to copy to the other computer. Open READ_ME_FIRST inside it.": "ستحصل على ملف واحد تنسخه إلى الجهاز الآخر. افتح READ_ME_FIRST بداخله.",
+    "Job": "المهمة",
+    "Database": "قاعدة البيانات",
+    "Runs on this computer": "تعمل على هذا الجهاز",
+    "with your Windows sign-in": "بحسابك في Windows",
+    "Switched on straight away": "مفعّلة فوراً",
+    "Saved switched off": "محفوظة وهي متوقفة",
+
+    // finished
+    "The package is downloaded": "تم تنزيل الحزمة",
+    "Look in your Downloads folder for": "ابحث في مجلد التنزيلات عن",
+    ". Copy it to the other computer, unpack it, and open READ_ME_FIRST.txt. It lists each step.": ". انسخه إلى الجهاز الآخر وفكّ ضغطه وافتح READ_ME_FIRST.txt، ففيه كل الخطوات.",
+    "Back to my jobs": "العودة إلى مهامي",
+    "The job is ready": "المهمة جاهزة",
+    "Your changes are saved": "تم حفظ تعديلاتك",
+    "Try it once now. That is the quickest way to find a typing mistake in a SQL file. A test run is real: it changes the database just as a scheduled run would.": "جرّبها الآن مرة واحدة. هذه أسرع طريقة لاكتشاف خطأ إملائي في ملف SQL. التشغيل التجريبي حقيقي: يغيّر قاعدة البيانات تماماً كما يفعل التشغيل المجدول.",
+    "Run it now and show me": "شغّلها الآن وأرني النتيجة",
+
+    // log
+    "What happened each time this job ran, newest first.": "ما حدث في كل مرة عملت فيها هذه المهمة، الأحدث أولاً.",
+    "Running…": "تعمل…",
+    "Refresh": "تحديث",
+    "Clear the log": "مسح السجل",
+    "Clear the log?": "مسح السجل؟",
+    "This deletes the record of every past run of this job. The job itself is not changed.": "سيحذف هذا سجل كل مرات التشغيل السابقة لهذه المهمة. المهمة نفسها لا تتغير.",
+    "Log cleared.": "تم مسح السجل.",
+    "Running for the first time…": "تعمل لأول مرة…",
+    "This job has not run yet": "هذه المهمة لم تعمل بعد",
+    "This screen updates by itself.": "هذه الشاشة تتحدّث تلقائياً.",
+    "Press Run now to try it, or wait for its scheduled time.": "اضغط «شغّل الآن» لتجربتها، أو انتظر موعدها.",
+    "Ran": "عمل",
+    "Ran before the problem": "عمل قبل المشكلة",
+    "Ran, then undone": "عمل ثم أُلغي أثره",
+    "Stopped here": "توقف هنا",
+    "Was running when it stopped": "كان يعمل عند التوقف",
+    "This run worked": "هذا التشغيل نجح",
+    "The problem is in": "المشكلة في",
+    "The job could not connect to the database. Check that the database is switched on and that the saved password is still right.": "تعذّر على المهمة الاتصال بقاعدة البيانات. تأكد أن قاعدة البيانات تعمل وأن كلمة المرور المحفوظة ما زالت صحيحة.",
+    "The job stopped before it could finish. The full log below says why.": "توقفت المهمة قبل أن تكتمل. السجل الكامل في الأسفل يوضّح السبب.",
+    "Fix that file on your computer, then press Change this job and add it again.": "صحّح ذلك الملف على جهازك، ثم اضغط «تعديل هذه المهمة» وأضفه من جديد.",
+    "Press Change this job to check the settings and test the connection.": "اضغط «تعديل هذه المهمة» لمراجعة الإعدادات واختبار الاتصال.",
+    "This run failed": "هذا التشغيل فشل",
+    "This run failed, and nothing was saved": "هذا التشغيل فشل، ولم يُحفظ شيء",
+    "MySQL can only undo row changes made since the last create, alter or drop command, so some earlier changes may have been saved.": "MySQL لا يستطيع التراجع إلا عن تغييرات الصفوف التي تمت بعد آخر أمر create أو alter أو drop، لذلك ربما حُفظت بعض التغييرات السابقة.",
+    "Change this job": "تعديل هذه المهمة",
+    "This run is still going": "هذا التشغيل ما زال جارياً",
+    "This run did not finish": "هذا التشغيل لم يكتمل",
+    "It started but never reported an end. The computer may have been switched off part-way. Nothing was saved from this run.": "بدأ ولم يُبلّغ عن نهايته. ربما أُطفئ الجهاز في أثنائه. لم يُحفظ شيء من هذا التشغيل.",
+    "Runs": "مرات التشغيل",
+    "Show the full log for this run": "عرض السجل الكامل لهذا التشغيل",
+
+    // updates and closing
+    "Updating SQL Cron Pipeline": "جارٍ تحديث SQL Cron Pipeline",
+    "About 5 seconds. This window closes and the new one opens by itself.": "نحو 5 ثوانٍ. هذه النافذة تُغلق والجديدة تُفتح تلقائياً.",
+    "About 5 seconds. This page comes back by itself.": "نحو 5 ثوانٍ. هذه الصفحة تعود تلقائياً.",
+    "Your jobs and their schedule are not touched.": "مهامك ومواعيدها لا تُمسّ.",
+    "Almost done": "أوشكنا على الانتهاء",
+    "The new version is in place, but it did not start by itself.": "الإصدار الجديد في مكانه، لكنه لم يبدأ تلقائياً.",
+    "Close this and start SQL Cron Pipeline again.": "أغلق هذه الشاشة وشغّل SQL Cron Pipeline من جديد.",
+    "This program cannot replace its own file in the folder it is in. Download the new version from the place you got this one, and use it in place of this one. Your jobs are kept.": "هذا البرنامج لا يستطيع استبدال ملفه في المجلد الموجود فيه. نزّل الإصدار الجديد من المكان الذي حصلت منه على هذا، واستخدمه بدلاً منه. مهامك محفوظة.",
+    "Restart to update?": "إعادة التشغيل للتحديث؟",
+    "The changes on this screen are not saved yet and would be lost. Restarting takes about 5 seconds.": "التعديلات في هذه الشاشة لم تُحفظ بعد وستضيع. إعادة التشغيل تستغرق نحو 5 ثوانٍ.",
+    "Restart now": "أعد التشغيل الآن",
+    "There is no update ready yet.": "لا يوجد تحديث جاهز بعد.",
+    "The update could not be used, so nothing was changed. The program will fetch it again later.": "تعذّر استخدام التحديث، فلم يتغير شيء. سيجلبه البرنامج من جديد لاحقاً.",
+    "SQL Cron Pipeline is closed": "تم إغلاق SQL Cron Pipeline",
+    "Nothing more to do here. This window closes by itself.": "لا شيء آخر هنا. هذه النافذة تُغلق تلقائياً.",
+    "Nothing more to do here. You can close this browser tab.": "لا شيء آخر هنا. يمكنك إغلاق هذا التبويب.",
+    "Your scheduled jobs keep running by themselves. To see them again, start SQL Cron Pipeline the same way you did before.": "مهامك المجدولة تواصل العمل من تلقاء نفسها. لرؤيتها من جديد، شغّل SQL Cron Pipeline بالطريقة نفسها.",
+    "Could not load": "تعذّر التحميل",
+    "Close SQL Cron Pipeline?": "إغلاق SQL Cron Pipeline؟",
+    "Your scheduled jobs keep running by themselves. Start the program again whenever you want to check on them.": "مهامك المجدولة تواصل العمل من تلقاء نفسها. شغّل البرنامج من جديد متى أردت الاطمئنان عليها.",
+    "Close the program": "أغلق البرنامج",
+
+    // messages that come from the program itself: names of the boxes
+    "The database computer": "جهاز قاعدة البيانات",
+    "The server": "الخادم",
+    "The port": "المنفذ",
+    "The database name": "اسم قاعدة البيانات",
+    "The user name": "اسم المستخدم",
+    "The email address to send to": "عنوان البريد المُرسل إليه",
+    "The address the email is sent from": "العنوان الذي يُرسل منه البريد",
+    "The email server": "خادم البريد",
+    "The email server port": "منفذ خادم البريد",
+    "The email login name": "اسم الدخول إلى البريد",
+    "The folder on the other computer": "المجلد على الجهاز الآخر",
+    // ... checks on what was typed
+    "The server should be a name like localhost or DBSERVER, or DBSERVER\\SQLEXPRESS for a named instance. It cannot contain spaces or commas.": "الخادم يجب أن يكون اسماً مثل localhost أو DBSERVER، أو \u2068DBSERVER\\SQLEXPRESS\u2069 للنسخة المسمّاة. لا يمكن أن يحتوي على مسافات أو فواصل.",
+    "The database computer should be a name like localhost or db.example.com, or a number like 192.168.1.20. It cannot contain spaces.": "جهاز قاعدة البيانات يجب أن يكون اسماً مثل localhost أو db.example.com، أو رقماً مثل 192.168.1.20. لا يمكن أن يحتوي على مسافات.",
+    "Please give the job a name.": "اكتب اسماً للمهمة.",
+    "The job name is too long or contains a character that cannot be used.": "اسم المهمة طويل جداً أو يحتوي على حرف لا يمكن استخدامه.",
+    "Please choose a time of day, for example 14:30.": "اختر الوقت، مثل 14:30.",
+    "Please choose at least one day of the week.": "اختر يوماً واحداً على الأقل من أيام الأسبوع.",
+    "Please give only one address to send from.": "اكتب عنواناً واحداً فقط للإرسال منه.",
+    "The email server should be a name like smtp.gmail.com.": "خادم البريد يجب أن يكون اسماً مثل smtp.gmail.com.",
+    "Please choose which kind of database you use.": "اختر نوع قاعدة البيانات التي تستخدمها.",
+    "Please choose which kind of computer the job is for.": "اختر نوع الجهاز الذي ستعمل عليه المهمة.",
+    "The folder should start with a drive, for example C:\\sql_pipeline\\reports": "المجلد يجب أن يبدأ بحرف القرص، مثل \u2068C:\\sql_pipeline\\reports\u2069",
+    "The folder should start with /, for example /opt/sql_pipeline/reports": "المجلد يجب أن يبدأ بـ / مثل \u2068/opt/sql_pipeline/reports\u2069",
+    "There is no file at that location. Check the spelling, including the folder names.": "لا يوجد ملف في هذا المكان. راجع الكتابة، ومنها أسماء المجلدات.",
+    "This password contains both ' and \" characters, which MySQL cannot read from a password file. Please change the database password so it has only one of them.": "كلمة المرور هذه تحتوي على الرمزين ' و \" معاً، و MySQL لا يستطيع قراءتها من ملف كلمات المرور. غيّر كلمة مرور قاعدة البيانات لتحتوي على أحدهما فقط.",
+    "The password cannot contain a line break.": "كلمة المرور لا يمكن أن تحتوي على سطر جديد.",
+    "The email password cannot contain a line break.": "كلمة مرور البريد لا يمكن أن تحتوي على سطر جديد.",
+    // ... testing the connection
+    "The database needs a password. Type it in the password box and try again.": "قاعدة البيانات تحتاج إلى كلمة مرور. اكتبها في خانة كلمة المرور وحاول من جديد.",
+    "The database refused the user name or password. Check both and try again.": "رفضت قاعدة البيانات اسم المستخدم أو كلمة المرور. راجعهما وحاول من جديد.",
+    "The database computer's name was not found. Check the spelling.": "لم يُعثر على اسم جهاز قاعدة البيانات. راجع الكتابة.",
+    "Could not reach the database. Check the database computer and the port, and that the database is switched on.": "تعذّر الوصول إلى قاعدة البيانات. راجع جهاز قاعدة البيانات والمنفذ، وتأكد أن قاعدة البيانات تعمل.",
+    "There is no database with that name on that computer, or this user may not open it. Check the spelling.": "لا توجد قاعدة بيانات بهذا الاسم على ذلك الجهاز، أو أن هذا المستخدم لا يحق له فتحها. راجع الكتابة.",
+    "There is no database user with that name. Check the spelling.": "لا يوجد مستخدم لقاعدة البيانات بهذا الاسم. راجع الكتابة.",
+    "The database's security certificate could not be checked.": "تعذّر التحقق من شهادة الأمان لقاعدة البيانات.",
+    "The database did not accept the connection.": "لم تقبل قاعدة البيانات الاتصال.",
+    "Connected. The database accepted these details.": "تم الاتصال. قبلت قاعدة البيانات هذه البيانات.",
+    // ... testing email
+    'This computer has no "mail" command, so it cannot send email yet. Ask whoever looks after it to set up outgoing mail.': "هذا الجهاز ليس فيه الأمر mail، فلا يستطيع إرسال البريد بعد. اطلب ممن يعتني به إعداد البريد الصادر.",
+    "Handed to this computer's mail system. Check the inbox, and the spam folder, in a minute or two.": "سُلّم إلى نظام البريد في هذا الجهاز. تفقّد صندوق الوارد ومجلد الرسائل غير المرغوب فيها بعد دقيقة أو دقيقتين.",
+    "This computer could not send the email.": "لم يستطع هذا الجهاز إرسال البريد.",
+    "Type the email password first, then test again.": "اكتب كلمة مرور البريد أولاً، ثم اختبر من جديد.",
+    "Sent. Check the inbox, and the spam folder, in a minute or two.": "أُرسل. تفقّد صندوق الوارد ومجلد الرسائل غير المرغوب فيها بعد دقيقة أو دقيقتين.",
+    "The email could not be sent.": "تعذّر إرسال البريد.",
+    'The email server refused the login. Gmail, Outlook and many others need an "app password" here, not your normal password.': "رفض خادم البريد تسجيل الدخول. Gmail و Outlook وكثير غيرهما يحتاج هنا إلى «كلمة مرور للتطبيقات» (app password)، لا كلمة مرورك العادية.",
+    "Could not reach the email server. Check the server name and the port.": "تعذّر الوصول إلى خادم البريد. راجع اسم الخادم والمنفذ.",
+    // ... the schedule
+    "Test mode: no real schedule is created on this computer.": "وضع الاختبار: لا يُنشأ أي جدول حقيقي على هذا الجهاز.",
+    "Uses this computer's cron schedule.": "يستخدم جدول cron في هذا الجهاز.",
+    "Uses Windows Task Scheduler.": "يستخدم «جدولة المهام» في Windows.",
+    'This computer has no "crontab" command, so jobs cannot be scheduled. Ask whoever looks after it to install cron.': "هذا الجهاز ليس فيه الأمر crontab، فلا يمكن جدولة المهام. اطلب ممن يعتني به تثبيت cron.",
+    "Windows Task Scheduler (schtasks) was not found on this computer.": "لم يُعثر على «جدولة المهام» في Windows (schtasks) على هذا الجهاز.",
+    // ... jobs
+    "The program did not understand that request.": "لم يفهم البرنامج هذا الطلب.",
+    "This program only answers this computer.": "هذا البرنامج يستجيب لهذا الجهاز فقط.",
+    "Not found.": "غير موجود.",
+    "This screen is out of date. Close it and open the program again.": "هذه الشاشة قديمة. أغلقها وافتح البرنامج من جديد.",
+    "Those files are too large to add in one go.": "هذه الملفات أكبر من أن تُضاف دفعة واحدة.",
+    "Something unexpected went wrong inside the program.": "حدث خطأ غير متوقع داخل البرنامج.",
+    "That job no longer exists. It may have been deleted.": "هذه المهمة لم تعد موجودة. ربما حُذفت.",
+    "This job is already running. Wait for it to finish.": "هذه المهمة تعمل الآن. انتظر حتى تنتهي.",
+    "This job's script file is missing. Open the job with Change and save it again.": "ملف التشغيل الخاص بهذه المهمة مفقود. افتح المهمة من «تعديل» واحفظها من جديد.",
+    "Prepared the job so this computer can run it by itself.": "جُهّزت المهمة ليشغّلها هذا الجهاز من تلقاء نفسه.",
+    "Set the job to connect with your Windows sign-in, so no password is stored.": "ضُبطت المهمة لتتصل بحسابك في Windows، فلا تُحفظ أي كلمة مرور.",
+    "Saved the database password in this computer's PostgreSQL password file.": "حُفظت كلمة مرور قاعدة البيانات في ملف كلمات المرور الخاص بـ PostgreSQL على هذا الجهاز.",
+    "Saved the database password in the job's own folder.": "حُفظت كلمة مرور قاعدة البيانات في مجلد المهمة نفسها.",
+    "Saved the email password in the job's folder.": "حُفظت كلمة مرور البريد في مجلد المهمة.",
+    "Added the job to this computer's schedule.": "أُضيفت المهمة إلى جدول هذا الجهاز.",
+    "Saved the job switched off. Switch it on from the list when you are ready.": "حُفظت المهمة وهي متوقفة. فعّلها من القائمة عندما تكون جاهزاً.",
+    "This job is for a different kind of computer. Use Download package instead.": "هذه المهمة لنوع آخر من الأجهزة. استخدم «تنزيل الحزمة» بدلاً من ذلك.",
+    "This job is running right now. Wait for it to finish, then change it.": "هذه المهمة تعمل الآن. انتظر حتى تنتهي ثم عدّلها.",
+    "This job is running right now. Wait for it to finish, then delete it.": "هذه المهمة تعمل الآن. انتظر حتى تنتهي ثم احذفها.",
+    "This job is running right now. Wait for it to finish, then clear the log.": "هذه المهمة تعمل الآن. انتظر حتى تنتهي ثم امسح السجل.",
+    "The file run_pipeline.bat inside this program is out of date. Please download the program again.": "الملف run_pipeline.bat داخل هذا البرنامج قديم. نزّل البرنامج من جديد.",
+    "The file run_pipeline.sh inside this program is out of date. Please download the program again.": "الملف run_pipeline.sh داخل هذا البرنامج قديم. نزّل البرنامج من جديد.",
+  };
+
+  // Sentences with a changing part. `t` translates a part that is itself a sentence or a label.
+  const RULES = [
+    [/^That address is for (.+), but this job is set up for (.+)\. Go back one step if the database type is wrong\.$/,
+      (m, t) => `هذا العنوان خاص بـ ${t(m[1])}، لكن هذه المهمة معدّة لـ ${t(m[2])}. ارجع خطوة واحدة إذا كان نوع قاعدة البيانات غير صحيح.`],
+    [/^First run: (.+) at (\d\d:\d\d) \((.+)\)\.$/, (m) => `أول تشغيل: ${dayWord(m[1])} الساعة ${m[2]} (${fromNow(m[3])}).`],
+    [/^"(.+)" also runs at (\d\d:\d\d) on the same database\. Two jobs at the same time can make one of them wait or fail\.$/,
+      (m) => `"${iso(m[1])}" تعمل أيضاً الساعة ${m[2]} على قاعدة البيانات نفسها. تشغيل مهمتين في الوقت نفسه قد يجعل إحداهما تنتظر أو تفشل.`],
+    [/^Move this one to (\d\d:\d\d)$/, (m) => `انقل هذه إلى الساعة ${m[1]}`],
+    [/^Replaced with the new copy: (.+)\.$/, (m) => `استُبدلت بالنسخة الجديدة: ${iso(m[1])}.`],
+    [/^Version ([\d.]+)$/, (m) => "الإصدار " + m[1]],
+    [/^Version ([\d.]+) is ready\. Restarting takes about 5 seconds\. Your jobs are kept\.$/, (m) => `الإصدار ${m[1]} جاهز. إعادة التشغيل تستغرق نحو 5 ثوانٍ. مهامك محفوظة.`],
+    [/^Version ([\d.]+) is available\.?$/, (m) => `الإصدار ${m[1]} متوفر`],
+    [/^This program cannot replace its own file in the folder it is in\. Download the new version from (.+) and use it in place of this one\. Your jobs are kept\.$/,
+      (m) => `هذا البرنامج لا يستطيع استبدال ملفه في المجلد الموجود فيه. نزّل الإصدار الجديد من ${iso(m[1])} واستخدمه بدلاً من هذا. مهامك محفوظة.`],
+    [/^The update could not be put in place, so nothing was changed\. \((.*)\)$/, (m) => `تعذّر وضع التحديث في مكانه، فلم يتغير شيء. (${iso(m[1])})`],
+
+    [/^You have an unfinished job(?:: (.+))?$/, (m) => "لديك مهمة غير مكتملة" + (m[1] ? ": " + iso(m[1]) : "")],
+    [/^You stopped at step (\d) of 7 \((.+)\)\. Your answers are kept\.$/, (m, t) => `توقفت عند الخطوة ${m[1]} من 7 (${t(m[2])}). إجاباتك محفوظة.`],
+    [/^Picked up where you stopped\.(?: (.*))?$/, (m, t) => "أكملنا من حيث توقفت." + (m[1] ? " " + m[1].split(/(?<=\.) /).map(t).join(" ") : "")],
+
+    [/^(\d+) jobs need you$/, (m) => (+m[1] === 2 ? "مهمتان تحتاجان إليك" : +m[1] <= 10 ? m[1] + " مهام تحتاج إليك" : m[1] + " مهمة تحتاج إليك")],
+    [/^failed (.+?)\.( Start with this one\.)?$/, (m) => `فشلت ${when(m[1])}.` + (m[2] ? " ابدأ بهذه." : "")],
+    [/^Running now: (.+)$/, (m) => "تعمل الآن: " + iso(m[1])],
+    [/^, (.+) at (\d\d:\d\d) \((.+)\)\.$/, (m) => `، ${dayWord(m[1])} الساعة ${m[2]} (${fromNow(m[3])}).`],
+    [/^A job runs a set of SQL files against your database, in order, at a time you choose\. If a file has an error, the job stops and undoes its work, so the database is not left half-finished\. It works with (.+)\.$/,
+      (m) => `المهمة تشغّل مجموعة من ملفات SQL على قاعدة بياناتك، بالترتيب، في الوقت الذي تختاره. إذا كان في أحد الملفات خطأ، تتوقف المهمة وتتراجع عن عملها، فلا تبقى قاعدة البيانات في حالة غير مكتملة. يعمل مع ${list(m[1])}.`],
+    [/^(\d+) scheduled jobs?$/, (m) => (+m[1] === 1 ? "مهمة مجدولة واحدة" : +m[1] === 2 ? "مهمتان مجدولتان" : +m[1] <= 10 ? m[1] + " مهام مجدولة" : m[1] + " مهمة مجدولة")],
+    [/^(\d+) switched on, (\d+) switched off\.$/, (m) => `${m[1]} مفعّلة، ${m[2]} متوقفة.`],
+    [/^Jobs run by themselves, even when this program is closed, as long as (.+)\.$/, (m, t) => `المهام تعمل من تلقاء نفسها، حتى عندما يكون هذا البرنامج مغلقاً، ما دام ${t(m[1])}.`],
+    [/^now (\d\d:\d\d)$/, (m) => "الآن " + m[1]],
+    [/^started (.+)$/, (m) => "بدأت " + when(m[1])],
+    [/^Next: (.+)$/, (m) => "القادم: " + dayWord(m[1])],
+    [/^(.+)\. (\d+) SQL files? on the (.+) database (.+)\.$/, (m, t) => `${days(m[1])}. ${count(m[2], FILE)} على قاعدة بيانات ${t(m[3])} باسم ${iso(m[4])}.`],
+    [/^(.+) is switched (on|off)$/, (m) => iso(m[1]) + (m[2] === "on" ? " مفعّلة" : " متوقفة")],
+    [/^Delete (.+)\?$/, (m, t) => `حذف ${iso(t(m[1]))}؟`],
+
+    [/^It refers to a table or view called "(.+)", which does not exist in this database\.$/, (m) => `يشير إلى جدول أو عرض (view) باسم "${iso(m[1])}" غير موجود في قاعدة البيانات هذه.`],
+    [/^It refers to a column called "(.+)", which does not exist\.$/, (m) => `يشير إلى عمود باسم "${iso(m[1])}" غير موجود.`],
+    [/^The SQL is not written correctly near "(.+)"\. Look for a typing mistake or a missing comma or semicolon\.$/, (m) => `صيغة SQL غير صحيحة قرب "${iso(m[1])}". ابحث عن خطأ إملائي أو فاصلة أو فاصلة منقوطة ناقصة.`],
+    [/^The database user is not allowed to use the (\w+) "(.+)"\. Ask whoever manages the database for access\.$/, (m) => `مستخدم قاعدة البيانات غير مسموح له باستخدام "${iso(m[2])}" (${m[1]}). اطلب الصلاحية ممن يدير قاعدة البيانات.`],
+    [/^It tried to create "(.+)", which already exists\.$/, (m) => `حاول إنشاء "${iso(m[1])}" وهو موجود مسبقاً.`],
+    [/^Problem in (.+?)(?:, line (\d+))?\. (.*)$/, (m, t) => `المشكلة في ${iso(m[1])}${m[2] ? "، السطر " + m[2] : ""}. ${t(m[3])}`],
+    [/^(?:, on line (\d+))?\. (.*)$/, (m, t) => `${m[1] ? "، في السطر " + m[1] : ""}. ${t(m[2])}`],
+    [/^The database reported: (.*)$/, (m) => "رسالة قاعدة البيانات: " + iso(m[1])],
+
+    [/^Step (\d) of 7$/, (m) => `الخطوة ${m[1]} من 7`],
+    [/^About (\d+) minutes? left$/, (m) => `الوقت المتبقي: ${count(m[1], MINUTE)} تقريباً`],
+    [/^The job runs on the computer where it is set up\. It runs at the scheduled time as long as (.+)\.$/, (m, t) => `المهمة تعمل على الجهاز الذي تُنشأ عليه. وتعمل في موعدها ما دام ${t(m[1])}.`],
+    [/^This computer \((.+)\)$/, (m) => `هذا الجهاز (${m[1]})`],
+    [/^A different computer \((.+)\)$/, (m, t) => `جهاز آخر (${t(m[1])})`],
+    [/^You already have a job called "(.+)"\. Please give this one a different name, for example "(.+)"\.$/, (m) => `لديك مهمة أخرى باسم "${iso(m[1])}". اختر لهذه اسماً مختلفاً، مثل "${iso(m[2])}".`],
+    [/^You already have a job called "(.+)"\. Please give this one a different name\.$/, (m) => `لديك مهمة أخرى باسم "${iso(m[1])}". اختر لهذه اسماً مختلفاً.`],
+
+    [/^Found (.+) on this computer, the small program that talks to (.+)\. Nothing to do here\.$/, (m, t) => `وُجد ${m[1]} على هذا الجهاز، وهو البرنامج الصغير الذي يتخاطب مع ${t(m[2])}. لا شيء مطلوب منك هنا.`],
+    [/^The (.+) command-line program$/, (m, t) => `برنامج سطر الأوامر لـ ${t(m[1])}`],
+    [/^Jobs talk to the database through a small program called (.+)\. It usually comes with (.+) or its tools\.$/, (m, t) => `المهام تتخاطب مع قاعدة البيانات عبر برنامج صغير اسمه ${m[1]}. يأتي عادةً مع ${t(m[2])} أو أدواته.`],
+    [/^Where (.+) is on the other computer$/, (m) => `مكان ${m[1]} على الجهاز الآخر`],
+    [/^(.+) was not found in the usual places on this computer\. If you know where it is, type the location below\. If it is not installed, (.+), then press Look again\.$/,
+      (m, t) => `لم يُعثر على ${m[1]} في الأماكن المعتادة على هذا الجهاز. إن كنت تعرف مكانه فاكتبه في الأسفل. وإن لم يكن مثبّتاً، ${t(m[2])}، ثم اضغط «ابحث من جديد».`],
+    [/^(?:The location|Location) of (.+)$/, (m) => `مكان ${m[1]}`],
+    [/^This works\. It is (.+)\.$/, (m) => `يعمل. إنه ${iso(m[1])}.`],
+    [/^Please say where (.+) is\.$/, (m) => `حدّد مكان ${m[1]}.`],
+    [/^Please type where (.+) is, or pick one from the list\.$/, (m) => `اكتب مكان ${m[1]}، أو اختر واحداً من القائمة.`],
+    [/^That file is there, but it does not answer like (\S+)\. Look for a file named \S+ \(\S+ on Windows\)\.$/, (m) => `هذا الملف موجود، لكنه لا يستجيب كما يستجيب ${m[1]}. ابحث عن ملف اسمه ${m[1]} (واسمه ${m[1]}.exe في Windows).`],
+
+    [/^Connect to the (.+) database$/, (m, t) => `الاتصال بقاعدة بيانات ${t(m[1])}`],
+    [/^Usually (\d+)\.$/, (m) => `عادةً ${m[1]}.`],
+    [/^The port should be a number(?:, usually (\d+))?\.$/, (m) => "المنفذ يجب أن يكون رقماً" + (m[1] ? `، وهو عادةً ${m[1]}` : "") + "."],
+
+    [/^Hours go from 00 \(midnight\) to 23 \(11 at night\)\. This computer's clock says (\d\d:\d\d) right now\.$/, (m) => `الساعات من 00 (منتصف الليل) إلى 23 (11 ليلاً). ساعة هذا الجهاز تشير الآن إلى ${m[1]}.`],
+    [/^(\d+:\d\d) in the (morning|afternoon|evening)$/, (m) => clockWords(m[0])],
+    [/^It will run (.+) at (\d\d:\d\d) \((.+)\)\.$/, (m) => `ستعمل ${days(m[1])} الساعة ${m[2]} (${clockWords(m[3])}).`],
+    [/^It runs as long as (.+) at that time\. If not, that run is skipped\.$/, (m, t) => `تعمل ما دام ${t(m[1])} في ذلك الوقت. وإلا فيُتخطّى ذلك التشغيل.`],
+
+    [/^(.*) Until this works, no email reports will arrive\.$/, (m, t) => `${t(m[1])} إلى أن ينجح هذا، لن تصل تقارير بالبريد.`],
+
+    [/^(.+) The job keeps its own copies of the files\. If you change a file later, come back with Change and add it again\.$/, (m, t) => `${t(m[1])} المهمة تحتفظ بنسخها الخاصة من الملفات. إذا غيّرت ملفاً لاحقاً فعُد من «تعديل» وأضفه من جديد.`],
+    [/^Move (.+) up$/, (m) => `انقل ${iso(m[1])} إلى الأعلى`],
+    [/^Move (.+) down$/, (m) => `انقل ${iso(m[1])} إلى الأسفل`],
+    [/^Remove (.+)$/, (m) => `أزل ${iso(m[1])}`],
+    [/^Not added: (.+)\. Only \.sql files can be added\.$/, (m) => `لم تُضف: ${iso(m[1].replace(/ \(larger than 20 MB\)/g, " (أكبر من 20 ميغابايت)"))}. يمكن إضافة ملفات \u2068.sql\u2069 فقط.`],
+
+    [/^For a different computer \((.+)\), in (.+)$/, (m, t) => `لجهاز آخر (${t(m[1])}) في ${iso(m[2])}`],
+    [/^as user ?(.*)$/, (m) => "بالمستخدم " + iso(m[1])],
+    [/^(Only when a run fails|After every run), to (.+)$/, (m, t) => `${t(m[1])}، إلى ${iso(m[2])}`],
+    [/^(.+) will run (.+) at (\d\d:\d\d)\.$/, (m) => `${iso(m[1])} ستعمل ${days(m[2])} الساعة ${m[3]}.`],
+    [/^(.+) is saved and switched off\.$/, (m) => `${iso(m[1])} محفوظة وهي متوقفة.`],
+
+    [/^Every file ran and the changes were saved\. Finished (.+)\.$/, (m) => `عملت كل الملفات وحُفظت التغييرات. انتهى ${when(m[1])}.`],
+    [/^This is what to send to a technical person if you need help\. The whole file is at (.+)$/, (m) => `هذا ما ترسله إلى شخص تقني إذا احتجت إلى مساعدة. الملف الكامل موجود في ${iso(m[1])}`],
+
+    // from the program itself
+    [/^(.+) is empty\. Please type an email address\.$/, (m, t) => `«${t(m[1])}» فارغ. اكتب عنوان بريد إلكتروني.`],
+    [/^(.+) is empty\. Please fill it in\.$/, (m, t) => `«${t(m[1])}» فارغ. املأه.`],
+    [/^(.+) is too long\.$/, (m, t) => `«${t(m[1])}» طويل جداً.`],
+    [/^(.+) contains a character that cannot be used\.$/, (m, t) => `«${t(m[1])}» يحتوي على حرف لا يمكن استخدامه.`],
+    [/^(.+) contains the character (.+) which cannot be used on Windows\. Please remove it\.$/, (m, t) => `«${t(m[1])}» يحتوي على الحرف ${iso(m[2])} الذي لا يمكن استخدامه في Windows. احذفه.`],
+    [/^(.+) must be a number between 1 and 65535\.$/, (m, t) => `«${t(m[1])}» يجب أن يكون رقماً بين 1 و 65535.`],
+    [/^The file (.+) is no longer there\. Please add it again\.$/, (m) => `الملف ${iso(m[1])} لم يعد موجوداً. أضفه من جديد.`],
+    [/^The file (.+) could not be read\. Please add it again\.$/, (m) => `تعذّرت قراءة الملف ${iso(m[1])}. أضفه من جديد.`],
+    [/^The file (.+) is larger than 20 MB, which is too big\.$/, (m) => `الملف ${iso(m[1])} أكبر من 20 ميغابايت، وهذا حجم كبير جداً.`],
+    [/^The value for (.+) contains a character that cannot be used on Windows: (.+)$/, (m) => `قيمة ${iso(m[1])} تحتوي على حرف لا يمكن استخدامه في Windows: ${iso(m[2])}`],
+    [/^The value for (.+) contains a line break\.$/, (m) => `قيمة ${iso(m[1])} تحتوي على سطر جديد.`],
+    [/^The file run_pipeline\.sh inside this program is missing the (.+) setting\. Please download the program again\.$/, (m) => `الملف run_pipeline.sh داخل هذا البرنامج ينقصه الإعداد ${iso(m[1])}. نزّل البرنامج من جديد.`],
+    [/^Could not read this computer's schedule \(crontab\)\. It said: (.*)$/, (m) => `تعذّرت قراءة جدول هذا الجهاز (crontab). الرسالة: ${iso(m[1])}`],
+    [/^Could not save this computer's schedule \(crontab\)\. It said: (.*)$/, (m) => `تعذّر حفظ جدول هذا الجهاز (crontab). الرسالة: ${iso(m[1])}`],
+    [/^Windows could not create the schedule\. It said: (.*)$/, (m) => `لم يستطع Windows إنشاء الجدول. الرسالة: ${iso(m[1])}`],
+    [/^Windows could not remove the schedule\. It said: (.*)$/, (m) => `لم يستطع Windows إزالة الجدول. الرسالة: ${iso(m[1])}`],
+    [/^Something unexpected went wrong: (.*)$/, (m) => `حدث خطأ غير متوقع: ${iso(m[1])}`],
+    [/^The list of jobs \((.+)\) could not be read\. It may be damaged\.$/, (m) => `تعذّرت قراءة قائمة المهام (${iso(m[1])}). ربما تكون تالفة.`],
+    [/^Could not start the job: (.*)$/, (m) => `تعذّر بدء المهمة: ${iso(m[1])}`],
+    [/^Copied (\d+) SQL files? into the job's own folder\.$/, (m) => `نُسخ ${count(m[1], FILE)} إلى مجلد المهمة نفسها.`],
+
+    // kept last: these are loose and must not catch a sentence meant for a rule above
+    [/^(today|tomorrow|yesterday|[A-Z][a-z]+ \d+ [A-Z][a-z]+(?: \d{4})?) at (\d\d:\d\d)$/, (m) => when(m[0])],
+    [/^([A-Z][a-z]+(?:, [A-Z][a-z]+)*|Every [A-Za-z]+|Monday to Friday|Saturday and Sunday) at (\d\d:\d\d)$/, (m) => `${days(m[1])} الساعة ${m[2]}`],
+    [/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(, (Mon|Tue|Wed|Thu|Fri|Sat|Sun))+$/, (m) => days(m[0])],
+    [/^Every (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/, (m) => days(m[0])],
+    [/^(PostgreSQL|SQL Server|MySQL or MariaDB): ?(.*) on (.*?)(?:, port (\d+))?$/, (m, t) => `${t(m[1])}: ${iso(m[2])} على ${iso(m[3])}${m[4] ? "، المنفذ " + m[4] : ""}`],
+    [/^on (.+)$/, (m) => "على " + iso(m[1])],
+  ];
+  return { WORDS, RULES, jobWord: "مهمة" };
+})();
+</script>
+
+<script>
+"use strict";
+const KEY = new URLSearchParams(location.search).get("key") || "";
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DAYS_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const STEPS = ["Computer", "Database type", "Connection", "Schedule", "Email (optional)", "SQL files", "Check and finish"];
+const FIELD_STEP = { name: 0, folder: 0, engine: 1, client: 1, host: 2, port: 2, db: 2, user: 2, password: 2, time: 3, days: 3,
+  mail_to: 4, mail_from: 4, mail_server: 4, mail_password: 4, files: 5 };
+
+let S = { system: null, jobs: [], schedule_error: null };
+let view = "home";
+let W = null;        // the setup being filled in
+let L = null;        // the log being viewed
+let R = null;        // the result screen after finishing
+let stopped = false;
+let pollTimer = null;
+let lastHome = "";
+
+const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function api(method, path, body, raw) {
+  let res;
+  try {
+    res = await fetch("/api/" + path, { method, headers: { "X-Key": KEY, "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined });
+  } catch (e) {
+    throw { message: "The program is not answering. It may have been closed. Start it again to continue." , gone: true };
+  }
+  if (raw && res.ok) return res;
+  let data = {};
+  try { data = await res.json(); } catch (e) { /* not JSON */ }
+  if (!res.ok) throw { message: data.error || "Something went wrong.", field: data.field };
+  return data;
+}
+
+/* ---------- language ----------
+   The screens are written once, in English. In Arabic, every piece of text is swapped for its
+   Arabic as it is drawn, and swapped back when the language is changed. */
+const LANG_KEY = "sql-cron-pipeline-lang";
+let LANG = "en";
+const UNTRANSLATED = new Set();   // English that had no Arabic: for checking, never shown
+const ATTRS = ["placeholder", "title", "aria-label"];
+// Places that hold the user's own words (a job name, a file name, a log), which are never translated.
+const OWN_WORDS = "script,style,pre,bdi,[data-raw],.jobname,.brand,.errline,.files .name,.focus p b,.loghead h1,.steps b,.explain b,.review li,.lead b,.pin";
+function arabicFor(core) {
+  if (Object.prototype.hasOwnProperty.call(ARABIC.WORDS, core)) return ARABIC.WORDS[core];
+  for (const [re, make] of ARABIC.RULES) { const m = re.exec(core); if (m) return make(m, arabicPart); }
+  return null;
+}
+function arabicPart(s) { const r = arabicFor(String(s).trim()); return r == null ? s : r; }
+function translate(text) {
+  const core = text.replace(/\s+/g, " ").trim();
+  if (!core || !/[A-Za-z]/.test(core)) return text;
+  const out = arabicFor(core);
+  if (out == null) { if (/[A-Za-z]{3}/.test(core)) UNTRANSLATED.add(core); return text; }
+  return (/^\s/.test(text) ? " " : "") + out + (/\s$/.test(text) ? " " : "");
+}
+const shown = new WeakMap();      // what each piece of text says in English, and what was put on screen
+function own(el) { return !el || !!el.closest(OWN_WORDS); }
+function paintText(n) {
+  const rec = shown.get(n), cur = n.nodeValue;
+  const en = rec && rec.out === cur ? rec.en : cur;
+  const out = LANG === "ar" && !own(n.parentElement) ? translate(en) : en;
+  shown.set(n, { en, out });
+  if (out !== cur) n.nodeValue = out;
+}
+function paintAttrs(el) {
+  for (const a of ATTRS) {
+    if (!el.hasAttribute(a)) continue;
+    const store = shown.get(el) || {}, rec = store[a], cur = el.getAttribute(a);
+    const en = rec && rec.out === cur ? rec.en : cur;
+    const out = LANG === "ar" && !own(el) ? translate(en) : en;
+    store[a] = { en, out }; shown.set(el, store);
+    if (out !== cur) el.setAttribute(a, out);
+  }
+}
+function paintTree(root) {
+  if (root.nodeType === 3) return paintText(root);
+  if (root.nodeType !== 1) return;
+  paintAttrs(root);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.nodeType === 3) paintText(n); else paintAttrs(n); }
+}
+new MutationObserver((changes) => {
+  for (const c of changes) {
+    if (c.type === "childList") c.addedNodes.forEach(paintTree);
+    else if (c.type === "characterData") paintText(c.target);
+    else paintAttrs(c.target);
+  }
+}).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+function setLang(lang, keep) {
+  LANG = lang === "ar" ? "ar" : "en";
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
+  const b = $("#langBtn");
+  if (b) { b.textContent = LANG === "ar" ? "English" : "العربية"; b.lang = LANG === "ar" ? "en" : "ar"; b.dir = LANG === "ar" ? "ltr" : "rtl"; }
+  paintTree(document.body);
+  if (keep) {
+    try { localStorage.setItem(LANG_KEY, LANG); } catch (e) { /* no storage */ }
+    // Also kept in the program's own folder, so the choice survives a restart on a different port.
+    api("POST", "lang", { lang: LANG }).catch(() => {});
+  }
+}
+function firstLang() {
+  try { const s = localStorage.getItem(LANG_KEY); if (s === "ar" || s === "en") return s; } catch (e) { /* no storage */ }
+  return /^ar\b/i.test(navigator.language || "") ? "ar" : "en";
+}
+
+function toast(text, bad) {
+  const t = $("#toast");
+  t.textContent = text; t.className = bad ? "bad" : ""; t.hidden = false;
+  clearTimeout(toast.t);
+  if (bad) {
+    // A problem stays on screen until it is closed, so it cannot be missed.
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "Close"; b.onclick = () => { t.hidden = true; }; t.appendChild(b);
+  } else toast.t = setTimeout(() => { t.hidden = true; }, 5000);
+}
+
+/* ---------- words for dates and schedules ---------- */
+function parseStamp(s) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d))?/.exec(s || "");
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) : null;
+}
+function now() { return parseStamp(S.system && S.system.now) || new Date(); }
+function hhmm(d) { return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+function friendlyDay(d) {
+  const a = new Date(d.getFullYear(), d.getMonth(), d.getDate()), n = now();
+  const b = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  const diff = Math.round((a - b) / 86400000);
+  if (diff === 0) return "today";
+  if (diff === 1) return "tomorrow";
+  if (diff === -1) return "yesterday";
+  const base = DAYS_LONG[(d.getDay() + 6) % 7] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
+  return d.getFullYear() === n.getFullYear() ? base : base + " " + d.getFullYear();
+}
+function when(s) { const d = parseStamp(s); return d ? friendlyDay(d) + " at " + hhmm(d) : (s || ""); }
+function daysText(days) {
+  if (days.length === 7) return "Every day";
+  if (days.join() === "0,1,2,3,4") return "Monday to Friday";
+  if (days.join() === "5,6") return "Saturday and Sunday";
+  if (days.length === 1) return "Every " + DAYS_LONG[days[0]];
+  return days.map((d) => DAYS[d]).join(", ");
+}
+function inWords(d) {
+  const mins = Math.round((d - now()) / 60000), a = Math.abs(mins);
+  const t = a < 1 ? "a moment" : a < 60 ? plural(a, "minute") : a < 48 * 60 ? plural(Math.round(a / 60), "hour") : plural(Math.round(a / 1440), "day");
+  return mins >= 0 ? "in " + t : t + " ago";
+}
+function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
+function needOn(os) { return os === "windows" ? "the computer is switched on and you are signed in to Windows" : "the computer is switched on"; }
+function recent(run) { const d = parseStamp(run.start); return !!d && now() - d < 2 * 3600 * 1000; }
+function lowerFirst(s) { return /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(s) ? "on " + s : s.charAt(0).toLowerCase() + s.slice(1); }
+function ampm(t) {
+  const [h, m] = t.split(":").map(Number), mm = String(m).padStart(2, "0");
+  if (h === 0 && m === 0) return "midnight";
+  if (h === 12 && m === 0) return "noon";
+  return ((h + 11) % 12 + 1) + ":" + mm + (h < 12 ? " in the morning" : h < 18 ? " in the afternoon" : " in the evening");
+}
+function hourOptions(t) {
+  const cur = t.split(":")[0]; let s = "";
+  for (let h = 0; h < 24; h++) { const v = String(h).padStart(2, "0"); s += `<option value="${v}" ${v === cur ? "selected" : ""}>${v}</option>`; }
+  return s;
+}
+function minuteOptions(t) {
+  const cur = t.split(":")[1]; let s = "", seen = false;
+  for (let m = 0; m < 60; m += 5) { const v = String(m).padStart(2, "0"); if (v === cur) seen = true; s += `<option value="${v}" ${v === cur ? "selected" : ""}>${v}</option>`; }
+  return seen ? s : `<option value="${esc(cur)}" selected>${esc(cur)}</option>` + s;
+}
+
+/* ---------- an unfinished setup is kept, so an interruption loses nothing ---------- */
+const DRAFT = "sql-cron-pipeline-draft";
+let draftTimer = null;
+function saveDraft() {
+  if (!W || W.mode !== "new") return;
+  try {
+    const c = JSON.parse(JSON.stringify(W));
+    c.password = ""; c.mail.password = "";   // passwords are never kept
+    c.msg = null; c.busy = false; c.conn = null; c.mailTest = null; c.clientInfo = null; c.connSkip = false; c.mailSkip = false;
+    let text = JSON.stringify(c);
+    if (text.length > 1500000) { c.files = []; c.filesDropped = true; text = JSON.stringify(c); }
+    localStorage.setItem(DRAFT, text);
+  } catch (e) { /* no storage: the setup still works, it is just not kept */ }
+}
+function saveDraftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 400); }
+function loadDraft() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT) || "null");
+    return d && d.mode === "new" && typeof d.step === "number" && (d.step > 0 || d.nameTouched) ? d : null;
+  } catch (e) { return null; }
+}
+function clearDraft() { clearTimeout(draftTimer); try { localStorage.removeItem(DRAFT); } catch (e) { /* nothing to clear */ } }
+function draftCard() {
+  const d = loadDraft();
+  if (!d) return "";
+  const step = Math.min(d.step, 6);
+  return `<section class="focus draft"><div><h2>You have an unfinished job${d.name && d.name.trim() ? ": " + esc(d.name.trim()) : ""}</h2>
+    <p>You stopped at step ${step + 1} of 7 (${esc(STEPS[step].replace(" (optional)", ""))}). Your answers are kept.</p></div>
+    <button class="btn primary big" data-act="resumedraft">Continue</button>
+    <button class="btn quiet" data-act="dropdraft">Throw it away</button></section>`;
+}
+
+/* ---------- home ---------- */
+// One line at the top of the home screen: the single thing to do next, or that there is nothing to do.
+function focusStrip(jobs) {
+  const failed = jobs.filter((j) => j.enabled && !j.running && j.last_run && j.last_run.result === "failed");
+  if (failed.length) {
+    const j = failed[0];
+    return `<section class="focus bad"><div><h2>${failed.length === 1 ? "One job needs you" : failed.length + " jobs need you"}</h2>
+      <p><b>${esc(j.name)}</b> failed ${esc(when(j.last_run.end || j.last_run.start))}.${failed.length > 1 ? " Start with this one." : ""}</p></div>
+      <button class="btn primary big" data-act="log" data-id="${esc(j.id)}">See what happened</button></section>`;
+  }
+  const missing = jobs.filter((j) => j.enabled && !j.scheduled);
+  if (missing.length) {
+    const j = missing[0];
+    return `<section class="focus bad"><div><h2>One job needs you</h2>
+      <p><b>${esc(j.name)}</b> is switched on, but it is missing from the computer's schedule, so it will not run.</p></div>
+      <button class="btn primary big" data-act="resume" data-id="${esc(j.id)}">Put it back</button></section>`;
+  }
+  const running = jobs.filter((j) => j.running);
+  if (running.length) {
+    return `<section class="focus busy"><div><h2>Running now: ${esc(running[0].name)}</h2><p>Nothing to do. This screen updates by itself.</p></div>
+      <button class="btn" data-act="log" data-id="${esc(running[0].id)}">Watch it</button></section>`;
+  }
+  const up = jobs.filter((j) => j.enabled && j.scheduled && j.next_run).sort((a, b) => (a.next_run < b.next_run ? -1 : 1))[0];
+  if (up) {
+    const d = parseStamp(up.next_run);
+    return `<section class="focus"><div><h2>Nothing needs you right now</h2>
+      <p>Next run: <b>${esc(up.name)}</b>, ${esc(friendlyDay(d))} at ${esc(hhmm(d))} (${esc(inWords(d))}).</p></div></section>`;
+  }
+  return `<section class="focus idle"><div><h2>Nothing is scheduled</h2><p>Every job is switched off. Switch one on below when you are ready.</p></div></section>`;
+}
+function renderHome() {
+  const jobs = S.jobs, sys = S.system;
+  let html = "";
+  if (sys.test_mode) html += `<div class="banner">Test mode. Nothing is added to this computer's real schedule.</div>`;
+  if (sys.scheduler_problem) html += `<div class="banner bad">${esc(sys.scheduler_problem)}</div>`;
+  if (S.schedule_error) html += `<div class="banner bad">${esc(S.schedule_error)}</div>`;
+  const draft = draftCard();
+  if (!jobs.length) {
+    html += draft + `<section class="empty">
+      <h1>Run your SQL files on a schedule</h1>
+      <p>A job runs a set of SQL files against your database, in order, at a time you choose. If a file has an error,
+         the job stops and undoes its work, so the database is not left half-finished.
+         It works with ${esc(S.system.engines.map((e) => e.label).join(", ").replace(/, ([^,]*)$/, " and $1"))}.</p>
+      <p style="margin:1.2rem 0 0"><button class="btn ${draft ? "" : "primary"} big" data-act="new">${draft ? "Start a new one instead" : "Set up my first job"}</button></p>
+      <ol class="how">
+        <li><b>Answer a few questions</b><span>Which database, what time, and whether you want an email.</span></li>
+        <li><b>Pick your SQL files</b><span>Put them in the order they should run.</span></li>
+        <li><b>Leave it to run</b><span>Come back here any time to see whether it worked.</span></li>
+      </ol>
+      <p>It takes about five minutes. Have these ready:</p>
+      <ul>
+        <li>The database's name, and the user name and password you connect with</li>
+        <li>The SQL files you want to run</li>
+      </ul>
+    </section>`;
+    return html;
+  }
+  const on = jobs.filter((j) => j.enabled).length;
+  const summary = on === jobs.length ? (on === 1 ? "It is switched on." : "All of them are switched on.") : on + " switched on, " + (jobs.length - on) + " switched off.";
+  html += focusStrip(jobs) + draft + dayStrip(jobs);
+  html += `<div class="home-head"><div><h1>${esc(plural(jobs.length, "scheduled job"))}</h1><p>${esc(summary)}</p></div><span class="spacer"></span>
+    <button class="btn" data-act="new">Set up a new job</button></div><div class="board">`;
+  for (const j of jobs) html += jobRow(j);
+  html += `</div><p class="hint" style="margin-top:1rem; max-width:none">Jobs run by themselves, even when this program is closed, as long as ${esc(needOn(S.system.os))}.</p>`;
+  return html;
+}
+
+function jobState(j) {
+  if (j.running) return "run";
+  if (!j.enabled) return "off";
+  const lr = j.last_run;
+  if (!lr) return "none";
+  return lr.result === "ok" ? "ok" : lr.result === "failed" ? "bad" : "hold";
+}
+function dayStrip(jobs) {
+  const n = now(), nowPct = (n.getHours() * 60 + n.getMinutes()) / 14.4, today = (n.getDay() + 6) % 7;
+  const mins = (j) => { const [h, m] = j.time.split(":").map(Number); return h * 60 + m; };
+  const todays = jobs.filter((j) => j.days.includes(today)).sort((a, b) => mins(a) - mins(b));
+  // Jobs that run close together share one marker, so their times never sit on top of each other.
+  const groups = [];
+  for (const j of todays) {
+    const g = groups[groups.length - 1];
+    if (g && mins(j) - mins(g[0]) < 100) g.push(j); else groups.push([j]);
+  }
+  const rank = ["bad", "run", "hold", "ok", "none", "off"];
+  const pins = groups.map((g) => {
+    const state = g.map(jobState).sort((a, b) => rank.indexOf(a) - rank.indexOf(b))[0];
+    return `<button type="button" class="pin ${state}" style="left:${(mins(g[0]) / 14.4).toFixed(2)}%" data-act="showjob" data-id="${esc(g[0].id)}"
+      title="${esc(g.map((j) => j.time + " " + j.name).join(", "))}"><b>${esc(g[0].time)}${g.length > 1 ? " +" + (g.length - 1) : ""}</b><i></i></button>`;
+  }).join("");
+  const title = todays.length ? "Today on this computer" : "Nothing is scheduled for today";
+  // An hour label steps aside when the "now" label would sit on top of it.
+  const hour = (pct, text) => `<span style="left:${pct}%${Math.abs(nowPct - pct) < 11 ? ";visibility:hidden" : ""}">${text}</span>`;
+  return `<section class="day24" aria-label="${esc(title)}"><h2>${esc(title)}</h2>
+    <div class="track"><span class="past" style="width:${nowPct.toFixed(2)}%"></span>${pins}
+      <span class="nowline" style="left:${nowPct.toFixed(2)}%"><span>now ${esc(hhmm(n))}</span></span></div>
+    <div class="hours" aria-hidden="true">${hour(0, "midnight")}${hour(25, "06:00")}${hour(50, "noon")}${hour(75, "18:00")}${hour(100, "midnight")}</div></section>`;
+}
+
+function jobRow(j) {
+  const lr = j.last_run;
+  let tag, extra = "";
+  if (j.running) tag = `<span class="tag run">Running now</span>`;
+  else if (!lr) tag = `<span class="tag none">Has not run yet</span>`;
+  else if (lr.result === "ok") tag = `<span class="tag ok">Worked</span><span class="sub">${esc(when(lr.end || lr.start))}</span>`;
+  else if (lr.result === "failed") {
+    tag = `<span class="tag bad">Failed</span><span class="sub">${esc(when(lr.end || lr.start))}</span>`;
+    extra = `<div class="why">${esc(failureReason(lr, j.engine))}</div>`;
+  } else if (recent(lr)) tag = `<span class="tag run">Not finished yet</span><span class="sub">started ${esc(when(lr.start))}</span>`;
+  else tag = `<span class="tag hold">Did not finish</span><span class="sub">started ${esc(when(lr.start))}</span>`;
+
+  let next;
+  if (!j.enabled) next = "Switched off";
+  else if (!j.scheduled) next = "Not in the schedule";
+  else { const d = parseStamp(j.next_run); next = d ? "Next: " + friendlyDay(d) : ""; }
+  if (j.enabled && !j.scheduled) {
+    extra += `<div class="why">This job is switched on, but it is missing from the computer's schedule, so it will not run.
+      <button class="btn quiet" data-act="resume" data-id="${esc(j.id)}">Put it back</button></div>`;
+  }
+  return `<article class="row s-${jobState(j)} ${j.enabled ? "" : "off"}" id="job-${esc(j.id)}">
+    <div class="clock">${esc(j.time)}<small>${esc(next)}</small></div>
+    <div>
+      <div class="jobname"><bdi>${esc(j.name)}</bdi></div>
+      <div class="sub">${esc(daysText(j.days))}. ${esc(plural(j.files.length, "SQL file"))} on the ${esc(j.engine_label)} database ${esc(j.db)}.</div>
+    </div>
+    <div class="side">
+      <button type="button" class="switch" role="switch" aria-checked="${j.enabled}" data-act="${j.enabled ? "pause" : "resume"}" data-id="${esc(j.id)}"
+        aria-label="${esc(j.name)} is switched ${j.enabled ? "on" : "off"}"><span>${j.enabled ? "Switched on" : "Switched off"}</span><span class="knob"></span></button>
+    </div>
+    <div class="result">${tag}<span class="acts">
+        <button class="btn" data-act="run" data-id="${esc(j.id)}" ${j.running ? "disabled" : ""}>Run now</button>
+        <button class="btn" data-act="log" data-id="${esc(j.id)}">See the log</button>
+        <button class="btn quiet" data-act="edit" data-id="${esc(j.id)}">Change</button>
+        <button class="btn quiet danger" data-act="askdelete" data-id="${esc(j.id)}">Delete</button>
+      </span></div>${extra}
+  </article>`;
+}
+
+function plainError(msg) {
+  let m;
+  if ((m = /relation "(.+?)" does not exist/.exec(msg)) || (m = /Invalid object name '(.+?)'/.exec(msg)) || (m = /Table '(.+?)' doesn't exist/.exec(msg)))
+    return `It refers to a table or view called "${m[1]}", which does not exist in this database.`;
+  if ((m = /column "(.+?)" (?:of relation ".+?" )?does not exist/.exec(msg)) || (m = /Invalid column name '(.+?)'/.exec(msg)) || (m = /Unknown column '(.+?)'/.exec(msg)))
+    return `It refers to a column called "${m[1]}", which does not exist.`;
+  if ((m = /syntax error at or near "(.+?)"/.exec(msg)) || (m = /Incorrect syntax near '(.+?)'/.exec(msg)) || (m = /error in your SQL syntax.*? near '([^\n]{1,40})/.exec(msg)))
+    return `The SQL is not written correctly near "${m[1]}". Look for a typing mistake or a missing comma or semicolon.`;
+  if (/syntax error at end of input/.test(msg)) return "The SQL stops too early. Something is missing at the end of a command.";
+  if ((m = /permission denied for (\w+) "?([^"]+?)"?$/.exec(msg))) return `The database user is not allowed to use the ${m[1]} "${m[2]}". Ask whoever manages the database for access.`;
+  if (/permission was denied|command denied to user/.test(msg)) return "The database user is not allowed to do this. Ask whoever manages the database for access.";
+  if (/duplicate key value|Violation of (PRIMARY|UNIQUE) KEY|Cannot insert duplicate key|Duplicate entry/.test(msg)) return "It tried to add a row that already exists (a duplicate key).";
+  if ((m = /relation "(.+?)" already exists/.exec(msg)) || (m = /There is already an object named '(.+?)'/.exec(msg)) || (m = /Table '(.+?)' already exists/.exec(msg)))
+    return `It tried to create "${m[1]}", which already exists.`;
+  if (/password authentication failed|Login failed for user|Access denied for user/.test(msg)) return "The database refused the saved user name or password.";
+  if (/could not connect|Connection refused|timeout expired|Can't connect to|server was not found|Could not open a connection|Login timeout expired/i.test(msg)) return "The database could not be reached. It may be switched off.";
+  if (/no password supplied|using password: NO|^The database password file is missing/.test(msg)) return "No password is saved for this database. Open the job with Change and type it in.";
+  if (/Unknown database|Cannot open database/.test(msg)) return "There is no database with that name, or this user may not open it.";
+  return null;
+}
+// Lines that report a problem, in the words each database program uses. Keep the same as ERROR_LINE in app/src/jobs.rs.
+const ERROR_LINE = /^psql:.*(ERROR|FATAL):|^(ERROR|FATAL):|psql: error:|^ERROR \d+|^Sqlcmd: Error|^\S+ was not found at |^No \.sql files found|^The database password file is missing/;
+function errorParts(line, file, hints, exact) {
+  line = line || "";
+  let m = /psql:(.*?):(\d+): (?:ERROR|FATAL):\s*(.*)/.exec(line);
+  if (m) return { file: m[1].split(/[\\/]/).pop(), line: m[2], msg: m[3] };
+  if ((m = /^Msg \d+, Level \d+, State \d+,.*?(?:Line (\d+))?\s(.*)$/.exec(line)) && /^Msg \d+/.test(line)) {
+    const lm = /Line (\d+)/.exec(line), rest = line.replace(/^Msg \d+, Level \d+, State \d+,(?: Server [^,]+,)?(?: Procedure [^,]+,)? Line \d+\s*/, "");
+    const ok = exact && file && hints && hints[file] === 0;
+    return { file: file || null, line: ok && lm ? lm[1] : null, msg: rest || line };
+  }
+  if ((m = /^ERROR \d+ \(\w+\)(?: at line (\d+))?(?: in file: '[^']*')?:\s*(.*)$/.exec(line))) {
+    let n = null;
+    if (m[1] && exact && file && hints && hints[file] > 0 && +m[1] > hints[file]) n = String(+m[1] - hints[file]);
+    return { file: m[1] ? (file || null) : null, line: n, msg: m[2] };
+  }
+  const g = /(?:ERROR|FATAL|Sqlcmd: Error):\s*(.*)/.exec(line);
+  return { file: null, line: null, msg: g ? g[1] : line };
+}
+function whereText(p) { return p.line ? "Problem in " + p.file + ", line " + p.line + ". " : "Problem in " + p.file + ". "; }
+function failureReason(run, engine) {
+  if (run.error) {
+    const p = errorParts(run.error, run.file), plain = plainError(p.msg) || p.msg;
+    return p.file ? whereText(p) + plain : plain;
+  }
+  if (engine === "pg" && run.code === 2) return "Could not connect to the database.";
+  if (engine === "pg" && run.code === 3) return "A SQL command had an error.";
+  return "The run stopped with a problem.";
+}
+
+/* ---------- setup ---------- */
+// A free name such as "Job 2", so nobody has to think one up before they can go on.
+function nameTaken(name, exceptId) {
+  const n = String(name || "").trim().toLowerCase();
+  return S.jobs.some((j) => j.id !== exceptId && String(j.name || "").trim().toLowerCase() === n);
+}
+function suggestName() {
+  const word = LANG === "ar" ? ARABIC.jobWord : "Job";
+  let n = S.jobs.length + 1;
+  while (nameTaken(word + " " + n)) n++;
+  return word + " " + n;
+}
+// The next half hour, from the given time, at which no switched-on job starts.
+function freeTime(from, exceptId) {
+  const [h, m] = from.split(":").map(Number);
+  let t = h * 60 + m;
+  const taken = new Set(S.jobs.filter((j) => j.enabled && j.id !== exceptId).map((j) => j.time));
+  for (let i = 0; i < 48; i++, t = (t + 30) % 1440) {
+    const text = String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
+    if (!taken.has(text)) return text;
+  }
+  return from;
+}
+// When this schedule would first run, counting from now.
+function firstRun(time, days) {
+  const n = now(), [h, m] = time.split(":").map(Number);
+  for (let i = 0; i < 8; i++) {
+    const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i, h, m);
+    if (d > n && days.includes((d.getDay() + 6) % 7)) return d;
+  }
+  return null;
+}
+// Another switched-on job that starts at the same time, on the same database, on one of the same days.
+function clashWith(w) {
+  return S.jobs.find((j) => j.id !== w.id && j.enabled && j.time === w.time && j.db === w.db
+    && String(j.host || "").toLowerCase() === String(w.host || "").toLowerCase() && j.days.some((d) => w.days.includes(d))) || null;
+}
+function blankSetup() {
+  const sys = S.system;
+  // Start on the database whose command-line program is already on this computer, if there is one.
+  const e0 = sys.engines.find((e) => e.found && e.found.length) || sys.engines[0];
+  return { mode: "new", id: null, step: 0, reached: 0, target: sys.os, name: suggestName(), nameTouched: false, folder: "",
+    engine: e0.id, client: (e0.found[0] || ""), clientInfo: null, auth: e0.id === "mssql" && sys.os === "windows" ? "windows" : "password",
+    host: "localhost", port: e0.port || "", db: "", user: "", password: "",
+    hasPw: false, conn: null, connSkip: false, time: freeTime("02:00", null), days: [0, 1, 2, 3, 4, 5, 6], enabled: true,
+    mail: { when: "off", to: "", from: "", server: "", port: "587", ssl: true, user: "", password: "", preset: "" },
+    hasMailPw: false, mailTest: null, files: [], msg: null, busy: false };
+}
+function setupFromJob(j) {
+  const w = blankSetup();
+  Object.assign(w, { mode: "edit", id: j.id, reached: 6, target: j.target, name: j.name, engine: j.engine, client: j.client, auth: j.auth || "password", host: j.host,
+    port: j.port, db: j.db, user: j.user, hasPw: j.has_db_password, time: j.time, days: j.days.slice(), enabled: j.enabled,
+    hasMailPw: j.has_mail_password, connSkip: true, mailSkip: true });
+  w.mail = Object.assign(w.mail, j.mail, { password: "" });
+  const known = { "smtp.gmail.com": "gmail", "smtp-mail.outlook.com": "outlook", "smtp.office365.com": "m365" };
+  w.mail.preset = j.mail.server ? (known[j.mail.server] && j.mail.user === j.mail.from ? known[j.mail.server] : "other") : "";
+  w.files = j.files.map((n) => ({ existing: n, name: n.replace(/^\d+_/, "") }));
+  return w;
+}
+const local = () => W.target === S.system.os;
+const otherLabel = () => (S.system.os === "windows" ? "Linux or Mac" : "Windows");
+const engineInfo = (id) => S.system.engines.find((e) => e.id === (id || (W && W.engine) || "pg")) || S.system.engines[0];
+const defaultClient = () => (W.target === "windows" ? engineInfo().default_win : engineInfo().default_unix);
+const UNDO = {
+  pg: "If any file has an error, everything is undone and nothing is saved.",
+  mssql: "If any file has an error, everything is undone and nothing is saved.",
+  mysql: "If any file has an error, the job stops right there. MySQL can only undo row changes made since the last create, alter or drop command. Everything before such a command stays saved.",
+};
+
+function renderSetup() {
+  const w = W;
+  const last = w.step === 6;
+  const minutesLeft = Math.max(1, Math.round([1, 1, 1, .5, .5, .5, .5].slice(w.step).reduce((a, b) => a + b, 0)));
+  const prog = `<div class="prog"><span>Step ${w.step + 1} of 7</span><span>${last ? "Last step" : "About " + plural(minutesLeft, "minute") + " left"}</span>
+    <span class="bar" aria-hidden="true"><i style="width:${Math.round((w.step + 1) / 7 * 100)}%"></i></span></div>`;
+  let rail = `<nav class="rail" aria-label="Steps"><h2>${w.mode === "edit" ? "Change job" : "New job"}</h2>${prog}<ol>`;
+  STEPS.forEach((t, i) => {
+    const cls = i === w.step ? "now" : (i < w.step || i <= w.reached ? "done" : "");
+    rail += `<li><button type="button" class="${cls}" data-act="goto" data-step="${i}" ${i <= w.reached ? "" : "disabled"}
+      ${i === w.step ? 'aria-current="step"' : ""}><span class="num">${i + 1}</span><span class="t">${esc(t)}</span></button></li>`;
+  });
+  rail += `</ol></nav>`;
+  const body = [stepComputer, stepEngine, stepDatabase, stepSchedule, stepEmail, stepFiles, stepReview][w.step]();
+  const finishLabel = !local() ? "Download package" : (w.mode === "edit" ? "Save changes" : "Create job");
+  let msg = "";
+  if (w.msg) {
+    msg = `<div class="msg ${w.msg.kind}" role="alert">${esc(w.msg.text)}` +
+      (w.msg.detail ? `<details><summary>Technical details</summary><pre>${esc(w.msg.detail)}</pre></details>` : "") +
+      (w.msg.skip ? `<div style="margin-top:.6rem"><button class="btn" data-act="skipconn">Continue without a working test</button></div>` : "") + `</div>`;
+  }
+  return `<div class="setup">${rail}<section class="pane">${body}${msg}
+    <div class="foot">
+      ${w.step > 0 ? `<button class="btn" data-act="back">Back</button>` : ""}
+      <button class="btn quiet" data-act="cancel">${w.mode === "new" ? "Stop for now" : "Cancel"}</button><span class="spacer"></span>
+      <button class="btn primary big" data-act="${last ? "finish" : "next"}" ${w.busy ? "disabled" : ""}>${w.busy ? "Working…" : (last ? finishLabel : "Next")}</button>
+    </div></section></div>`;
+}
+
+function input(label, bind, opts) {
+  opts = opts || {};
+  const v = bind.split(".").reduce((o, k) => o[k], W);
+  const box = `<input type="${opts.type || "text"}" data-bind="${bind}" value="${esc(v)}" ${opts.ph ? `placeholder="${esc(opts.ph)}"` : ""}
+      autocomplete="${opts.type === "password" ? "new-password" : "off"}" spellcheck="false" ${bind === "name" ? 'dir="auto"' : ""} ${opts.cls ? `class="${opts.cls}"` : ""}>`;
+  // A password can be shown while it is typed, so a typing mistake is seen before it is saved.
+  return `<label class="f"><span>${esc(label)}</span>
+    ${opts.type === "password" ? `<span class="pw">${box}<button type="button" class="btn" data-act="showpw" aria-pressed="false">Show</button></span>` : box}
+    ${opts.hint ? `<small>${opts.hint}</small>` : ""}</label>`;
+}
+const more = (html) => `<details class="more"><summary>Good to know</summary><p>${html}</p></details>`;
+function choice(act, value, on, title, desc, badge) {
+  return `<button type="button" class="choice ${on ? "on" : ""}" data-act="${act}" data-value="${esc(value)}" aria-pressed="${on}">
+    <span class="dot"></span><span><b>${esc(title)}</b><span class="d">${desc}</span>${badge ? `<span class="tag ok">${esc(badge)}</span>` : ""}</span></button>`;
+}
+
+function stepComputer() {
+  const sys = S.system, w = W;
+  const thisTitle = "This computer (" + sys.os_label + ")";
+  let html = `<h1>Which computer will run the job?</h1>
+    <p class="lead">The job runs on the computer where it is set up. It runs at the scheduled time as long as ${esc(needOn(w.target))}.</p>
+    <div class="choices cols">
+      ${choice("target", sys.os, w.target === sys.os, thisTitle, "I'll set everything up for you here: the schedule, the password, and the files.")}
+      ${w.mode === "edit" ? "" : choice("target", sys.os === "windows" ? "unix" : "windows", w.target !== sys.os, "A different computer (" + otherLabel() + ")",
+        "You'll get a package to copy over, with short instructions. Better still, run this program on that computer.")}
+    </div>
+    <div class="fields">
+      ${input("Name for this job", "name", { ph: "For example: Nightly sales report", hint: W.nameTouched || W.mode === "edit" ? "Only you see this name. It helps you tell jobs apart."
+        : "This name is suggested for you. Keep it, or type your own, for example: Nightly sales report." })}
+      ${local() ? "" : input("Folder on the other computer where the package will go", "folder", { hint: "The job needs to know where it will live. You can keep this suggestion." })}
+    </div>`;
+  return html;
+}
+
+function stepEngine() {
+  const sys = S.system, w = W, eng = engineInfo(), found = eng.found;
+  const about = { pg: "Also used by Supabase, Amazon RDS for PostgreSQL and many others.",
+    mssql: "Microsoft SQL Server, including SQL Server Express and Azure SQL.",
+    mysql: "MySQL and MariaDB work the same way here." };
+  let html = `<h1>Which database do you use?</h1>
+    <p class="lead">If you are not sure, ask whoever set up the database, or look at the name of the tool you normally open it with.</p>
+    <div class="choices cols">${sys.engines.map((e) => choice("engine", e.id, w.engine === e.id, e.label, about[e.id],
+      local() && e.found && e.found.length ? "Found on this computer" : "")).join("")}</div>
+    `;
+  if (local() && found.length && found.includes(w.client) && !w.showClient) {
+    return html + `<div class="msg ok">Found ${esc(eng.tool)} on this computer, the small program that talks to ${esc(eng.label)}. Nothing to do here.</div>
+      <div style="margin-top:.6rem"><button class="btn quiet" data-act="showclient">Use a different one</button></div>`;
+  }
+  html += `<h2 class="subhead">The ${esc(eng.label)} command-line program</h2>
+    <p class="lead" style="margin-top:.2rem">Jobs talk to the database through a small program called ${esc(eng.tool)}. It usually comes with ${esc(eng.label)} or its tools.</p>`;
+  if (!local()) {
+    return html + `<div class="fields">${input("Where " + eng.tool + " is on the other computer", "client",
+      { hint: "If you are not sure, keep this suggestion. The instructions in the package say how to change it later." })}</div>`;
+  }
+  if (found.length) {
+    html += `<div class="choices">` + found.map((p) => choice("pickclient", p, w.client === p, "Found on this computer", esc(p))).join("") + `</div>`;
+  } else if (!w.clientInfo) {
+    const get = { pg: "install PostgreSQL (its \"command line tools\" are enough)",
+      mssql: "install Microsoft's free \"sqlcmd\" utility (search the web for \"download sqlcmd\")",
+      mysql: "install MySQL or MariaDB (the \"client\" part is enough)" }[w.engine];
+    html += `<div class="msg info">${esc(eng.tool)} was not found in the usual places on this computer. If you know where it is, type the location below.
+      If it is not installed, ${get}, then press Look again.</div>`;
+  }
+  html += `<div class="fields">${input(found.length ? "Or type a different location" : "Location of " + eng.tool, "client",
+      { ph: sys.os === "windows" ? eng.default_win : eng.default_unix })}
+    <div><button class="btn" data-act="checkclient">Check this location</button>
+    <button class="btn quiet" data-act="lookagain">Look again</button></div></div>`;
+  if (w.clientInfo) html += `<div class="msg ok">This works. It is ${esc(w.clientInfo.version)}.</div>`;
+  return html;
+}
+
+function stepDatabase() {
+  const w = W, eng = engineInfo(), ms = w.engine === "mssql", winAuth = ms && w.target === "windows" && w.auth === "windows";
+  let html = `<h1>Connect to the ${esc(eng.label)} database</h1>
+    <p class="lead">These are the same details you use in any other database tool. Whoever set up the database can tell you them.</p>
+    <div class="fields">
+      <div class="two">${input(ms ? "Server" : "Database computer", "host", { hint: ms
+          ? "Use localhost if SQL Server is on the same computer as the job. For a named instance, write it like DBSERVER\\SQLEXPRESS."
+          : "Use localhost if the database is on the same computer as the job." })}
+        ${input("Port", "port", { hint: ms ? "Usually left empty." : "Usually " + eng.port + "." })}</div>
+      ${input("Database name", "db")}`;
+  if (ms && w.target === "windows") {
+    html += `<div><span style="font-weight:600">How to sign in</span><div class="choices cols" style="margin-top:.4rem">
+      ${choice("auth", "windows", w.auth === "windows", "With my Windows sign-in", "No password to store. Your Windows account needs access to the database.")}
+      ${choice("auth", "password", w.auth !== "windows", "With a database user name and password", "Often called SQL Server authentication.")}
+    </div></div>`;
+  }
+  if (!winAuth) {
+    const user = input("User name", "user");
+    if (local()) html += `<div class="two even">${user}${input("Password", "password", { type: "password", ph: w.hasPw ? "Leave empty to keep the saved password" : "",
+      hint: (w.engine === "pg" ? "Saved on this computer in PostgreSQL's own password file" : "Saved on this computer in the job's own folder")
+        + ", so the job can connect when nobody is there. It is not shown again." })}</div>`;
+    else html += user;
+  }
+  if (local()) html += `<div><button class="btn" data-act="testconn">Test the connection</button></div>`;
+  html += `</div>`;
+  if (!local() && !winAuth) html += `<div class="msg info">The password is not put in the package. The instructions explain how to save it on the other computer.</div>`;
+  if (w.conn && !w.msg) html += `<div class="msg ${w.conn.ok ? "ok" : "bad"}">${esc(w.conn.message)}</div>`;
+  return html;
+}
+
+function stepSchedule() {
+  const w = W, n = now();
+  const first = local() && w.enabled && w.days.length && /^\d\d:\d\d$/.test(w.time) ? firstRun(w.time, w.days) : null;
+  const clash = local() && w.enabled && w.days.length ? clashWith(w) : null;
+  return `<h1>When should it run?</h1>
+    <p class="lead">Pick a quiet time, when nobody is using the database heavily.</p>
+    <div class="fields">
+      <div><span style="font-weight:600" id="timeLbl">Time of day</span>
+        <div class="timepick" role="group" aria-labelledby="timeLbl">
+          <select data-act-change="hour" aria-label="Hour">${hourOptions(w.time)}</select><b>:</b>
+          <select data-act-change="minute" aria-label="Minutes">${minuteOptions(w.time)}</select>
+          <span class="ampm">${esc(ampm(w.time))}</span>
+        </div>
+        <span class="hint">Hours go from 00 (midnight) to 23 (11 at night). ${local() ? "This computer's clock says " + esc(hhmm(n)) + " right now." : "This is the other computer's clock, which may differ from yours."}</span></div>
+      <div><span style="font-weight:600">On which days</span>
+        <div class="days" role="group" aria-label="Days of the week">${DAYS.map((d, i) =>
+          `<button type="button" class="day ${w.days.includes(i) ? "on" : ""}" data-act="day" data-value="${i}" aria-pressed="${w.days.includes(i)}" aria-label="${DAYS_LONG[i]}">${d}</button>`).join("")}</div>
+        <div style="margin-top:.5rem"><button class="btn quiet" data-act="days" data-value="all">Every day</button>
+          <button class="btn quiet" data-act="days" data-value="week">Monday to Friday</button></div>
+      </div>
+    </div>
+    ${w.days.length ? `<div class="msg info">It will run ${esc(lowerFirst(daysText(w.days)))} at ${esc(w.time)} (${esc(ampm(w.time))}).${first
+      ? `<br>First run: ${esc(friendlyDay(first))} at ${esc(hhmm(first))} (${esc(inWords(first))}).` : ""}</div>` : ""}
+    ${clash ? `<div class="msg hold">"${esc(clash.name)}" also runs at ${esc(w.time)} on the same database. Two jobs at the same time can make one of them wait or fail.<br>
+      <button class="btn" data-act="usetime" data-value="${esc(freeTime(w.time, w.id))}">Move this one to ${esc(freeTime(w.time, w.id))}</button></div>` : ""}
+    ${more("It runs as long as " + esc(needOn(w.target)) + " at that time. If not, that run is skipped.")}
+    ${local() ? `<div class="choices cols">
+      ${choice("enabled", "yes", w.enabled, "Switch it on straight away", "It will run at the next scheduled time.")}
+      ${choice("enabled", "no", !w.enabled, "Save it switched off", "Nothing runs until you switch it on from the job list.")}
+    </div>` : ""}`;
+}
+
+function stepEmail() {
+  const w = W, m = w.mail, win = w.target === "windows";
+  let html = `<h1>Do you want an email after it runs?</h1>
+    <p class="lead">This step is optional. The email says whether the run worked.</p>
+    <div class="choices cols">
+      ${choice("mailwhen", "off", m.when === "off", "No email", "You can always check the result in this program.")}
+      ${choice("mailwhen", "fail", m.when === "fail", "Only when a run fails", "Silence means it worked.")}
+      ${choice("mailwhen", "always", m.when === "always", "After every run", "You'll see OK or FAILED in the subject each time.")}
+    </div>`;
+  if (m.when === "off") return html;
+  html += `<div class="fields">${input("Send the email to", "mail.to", { ph: "you@example.com", hint: "The email includes the last lines of the log, which contain your SQL commands. Only send it to people who may see them. For several people, separate the addresses with a comma." })}`;
+  if (win) {
+    html += `${input("Send it from this address", "mail.from", { ph: "myaccount@example.com", hint: "The email account the report is sent from. It can be the same address as above." })}
+      <label class="f"><span>Your email provider</span>
+        <select data-act-change="mailpreset">
+          <option value="" ${m.preset === "" ? "selected" : ""}>Choose one…</option>
+          <option value="gmail" ${m.preset === "gmail" ? "selected" : ""}>Gmail</option>
+          <option value="outlook" ${m.preset === "outlook" ? "selected" : ""}>Outlook.com or Hotmail</option>
+          <option value="m365" ${m.preset === "m365" ? "selected" : ""}>Microsoft 365 (work or school)</option>
+          <option value="other" ${m.preset === "other" ? "selected" : ""}>Another provider</option>
+        </select><small>The provider of the account that will send the email.</small></label>
+      ${m.preset === "other" ? `<div class="two">${input("Email server", "mail.server", { ph: "smtp.example.com", hint: "Your provider's help pages call this the SMTP server." })}
+        ${input("Port", "mail.port", { hint: "Usually 587." })}</div>
+      ${input("Login name", "mail.user", { hint: "Usually the same as the address you send from." })}` : ""}
+      ${local() && m.preset ? input("Email password", "mail.password", { type: "password", ph: w.hasMailPw ? "Leave empty to keep the saved password" : "",
+        hint: 'Gmail, Outlook and many others need an "app password" here, which you create in your email account\'s security settings. Your normal password will be refused.' }) : ""}`;
+  } else if (local() && S.system.mail_command === false) {
+    html += `<div class="msg bad" style="margin:0">This computer has no "mail" command, so it cannot send email yet.
+      Ask whoever looks after it to set up outgoing mail. You can still save the job; it will note in the log that the email could not be sent.</div>`;
+  } else if (!win) {
+    html += `<span class="hint">The job uses that computer's own "mail" command, so nothing else is needed here.</span>`;
+  }
+  if (local() && (!win || m.preset)) html += `<div><button class="btn" data-act="testmail">Send a test email</button>
+    <span class="hint">Pressing Next also sends one, to make sure these details work.</span></div>`;
+  html += `</div>`;
+  if (w.mailTest && !w.msg) html += `<div class="msg ${w.mailTest.ok ? "ok" : "bad"}">${esc(w.mailTest.message)}` +
+    (w.mailTest.detail ? `<details><summary>Technical details</summary><pre>${esc(w.mailTest.detail)}</pre></details>` : "") + `</div>`;
+  if (!local() && win) html += `<div class="msg info">The email password is not put in the package. The instructions explain where to save it.</div>`;
+  return html;
+}
+
+function stepFiles() {
+  const w = W;
+  let html = `<h1>Choose the SQL files</h1>
+    <p class="lead">They run from top to bottom, and each one can use what the one before it made.</p>
+    <div class="drop ${w.files.length ? "has" : ""}" id="drop">
+      <button class="btn ${w.files.length ? "" : "primary"}" data-act="pickfiles">Choose files</button>
+      <input type="file" id="filepick" accept=".sql" multiple hidden>
+      <p>or drag them here. Only files ending in .sql are accepted.</p>
+    </div>${w.files.length ? "" : more(esc(UNDO[w.engine]))}`;
+  if (w.files.length) {
+    html += `<ol class="files">` + w.files.map((f, i) => `<li><span class="n">${i + 1}</span><span class="name">${esc(f.name)}</span>
+      <button class="btn" data-act="up" data-i="${i}" ${i === 0 ? "disabled" : ""} aria-label="Move ${esc(f.name)} up">Up</button>
+      <button class="btn" data-act="down" data-i="${i}" ${i === w.files.length - 1 ? "disabled" : ""} aria-label="Move ${esc(f.name)} down">Down</button>
+      <button class="btn danger" data-act="rmfile" data-i="${i}" aria-label="Remove ${esc(f.name)}">Remove</button></li>`).join("") + `</ol>
+      ${more(esc(UNDO[w.engine]) + " The job keeps its own copies of the files. If you change a file later, come back with Change and add it again.")}`;
+  }
+  return html;
+}
+
+function stepReview() {
+  const w = W, m = w.mail;
+  const mailText = m.when === "off" ? "No email" : (m.when === "fail" ? "Only when a run fails, to " : "After every run, to ") + (m.when === "off" ? "" : m.to);
+  const row = (k, v, step) => `<div><dt>${esc(k)}</dt><dd>${v}</dd><button class="btn quiet" data-act="goto" data-step="${step}">Change</button></div>`;
+  return `<h1>${local() ? "Check everything, then " + (w.mode === "edit" ? "save" : "create the job") : "Check everything, then download"}</h1>
+    <p class="lead">${local() ? "Nothing has been changed on this computer yet." : "You'll get one file to copy to the other computer. Open READ_ME_FIRST inside it."}</p>
+    <dl class="review">
+      ${row("Job", "<bdi>" + esc(w.name) + "</bdi><br><span class='sub'>" + esc(local() ? "Runs on this computer" : "For a different computer (" + otherLabel() + "), in " + w.folder) + "</span>", 0)}
+      ${row("Database", esc(engineInfo().label) + ": " + esc(w.db) + " on " + esc(w.host) + (w.port ? ", port " + esc(w.port) : "") + "<br><span class='sub'>"
+        + (w.engine === "mssql" && w.auth === "windows" ? "with your Windows sign-in" : "as user " + esc(w.user)) + "</span>", 2)}
+      ${row("Schedule", esc(daysText(w.days)) + " at " + esc(w.time) + (local() ? "<br><span class='sub'>" + (w.enabled ? "Switched on straight away" : "Saved switched off") + "</span>" : ""), 3)}
+      ${row("Email", esc(mailText), 4)}
+      ${row("SQL files", "<ol>" + w.files.map((f) => "<li>" + esc(f.name) + "</li>").join("") + "</ol>", 5)}
+    </dl>`;
+}
+
+function renderDone() {
+  const r = R;
+  if (r.exported) {
+    return `<section class="pane" style="max-width:44rem"><h1>The package is downloaded</h1>
+      <p class="lead">Look in your Downloads folder for <b>${esc(r.file)}</b>. Copy it to the other computer, unpack it,
+        and open READ_ME_FIRST.txt. It lists each step.</p>
+      <div class="foot"><button class="btn primary big" data-act="home">Back to my jobs</button></div></section>`;
+  }
+  return `<section class="pane" style="max-width:44rem"><h1>${r.created ? "The job is ready" : "Your changes are saved"}</h1>
+    <p class="lead">${esc(r.job.name)} ${r.job.enabled ? "will run " + esc(lowerFirst(daysText(r.job.days))) + " at " + esc(r.job.time) + "." : "is saved and switched off."}</p>
+    <ul class="donelist">${r.done.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>
+    <div class="msg info">Try it once now. That is the quickest way to find a typing mistake in a SQL file. A test run is real: it changes the database just as a scheduled run would.</div>
+    <div class="foot"><button class="btn primary big" data-act="runandlog" data-id="${esc(r.job.id)}">Run it now and show me</button>
+      <button class="btn" data-act="home">Back to my jobs</button></div></section>`;
+}
+
+/* ---------- log ---------- */
+function splitRuns(text) {
+  const runs = []; let cur = null, last = null, pend = null;
+  for (const line of text.split("\n")) {
+    if (line.startsWith("=== Start:")) { last = null; pend = null; cur = { start: line.slice(10).replace(/[= ]+$/, "").trim(), result: "unfinished", code: null, error: null, file: null, end: null, lines: [] }; runs.push(cur); }
+    if (!cur) continue;
+    cur.lines.push(line);
+    if (line.startsWith("=== Done:")) { cur.result = "ok"; cur.end = line.slice(9).replace(/[= ]+$/, "").trim(); }
+    else if (line.startsWith("=== FAILED")) { cur.result = "failed"; const m = /exit code (\d+)/.exec(line); cur.code = m ? +m[1] : null;
+      cur.end = line.slice(line.indexOf(":") + 1).replace(/[= ]+$/, "").trim(); }
+    else if (/^##### Now running .+ #####/.test(line)) last = /^##### Now running (.+) #####/.exec(line)[1];
+    else if (pend) { cur.error = pend + " " + line.trim(); cur.file = last; pend = null; }
+    else if (!cur.error && /^Msg \d+, Level \d+/.test(line)) pend = line.trim();
+    else if (!cur.error && ERROR_LINE.test(line.trim())) { cur.error = line.trim(); cur.file = last; }
+  }
+  return runs;
+}
+function renderLog() {
+  const l = L, runs = splitRuns(l.text).reverse();
+  let html = `<div class="loghead"><div><h1>${esc(l.name)}</h1><p class="sub">What happened each time this job ran, newest first.</p></div><span class="spacer"></span>
+    <button class="btn" data-act="run" data-id="${esc(l.id)}" ${l.running ? "disabled" : ""}>${l.running ? "Running…" : "Run now"}</button>
+    <button class="btn" data-act="reloadlog">Refresh</button>
+    <button class="btn danger" data-act="askclear" data-id="${esc(l.id)}" ${runs.length ? "" : "disabled"}>Clear the log</button></div>`;
+  if (!runs.length) {
+    return html + `<section class="empty"><h1 style="font-size:1.4rem">${l.running ? "Running for the first time…" : "This job has not run yet"}</h1>
+      <p>${l.running ? "This screen updates by itself." : "Press Run now to try it, or wait for its scheduled time."}</p></section>`;
+  }
+  if (l.pick >= runs.length) l.pick = 0;
+  const r = runs[l.pick];
+  const live = l.pick === 0 && r.result === "unfinished" && (l.running || recent(r));
+  const my = l.engine === "mysql";
+  const names = r.lines.map((x) => /^##### Now running (.+) #####/.exec(x)).filter(Boolean).map((m) => m[1]);
+  const steps = names.length ? `<ol class="steps">` + names.map((n, i) => {
+    const lastOne = i === names.length - 1;
+    let cls = "ok", note = r.result === "ok" ? "Ran" : (my ? "Ran before the problem" : "Ran, then undone");
+    if (lastOne && r.result === "failed") { cls = "bad"; note = "Stopped here"; }
+    else if (lastOne && r.result === "unfinished") { cls = live ? "run" : "hold"; note = live ? "Running now" : "Was running when it stopped"; }
+    return `<li class="${cls}"><span class="mark" aria-hidden="true"></span><b>${esc(n)}</b><span class="sub">${note}</span></li>`;
+  }).join("") + `</ol>` : "";
+  let ex;
+  if (r.result === "ok") ex = `<h2>This run worked</h2><p>Every file ran and the changes were saved. Finished ${esc(when(r.end))}.</p>${steps}`;
+  else if (r.result === "failed") {
+    const p = errorParts(r.error, r.file, l.line_hints, l.pick === 0), plain = r.error ? plainError(p.msg) : null;
+    let what;
+    if (p.file) what = `The problem is in <b>${esc(p.file)}</b>${p.line ? ", on line " + esc(p.line) : ""}. ${esc(plain || "The database reported: " + p.msg)}`;
+    else if (plain) what = esc(plain);
+    else if (r.code === 2 && (l.engine || "pg") === "pg") what = "The job could not connect to the database. Check that the database is switched on and that the saved password is still right.";
+    else what = esc(r.error || "The job stopped before it could finish. The full log below says why.");
+    const fix = p.file ? "Fix that file on your computer, then press Change this job and add it again."
+      : "Press Change this job to check the settings and test the connection.";
+    ex = `<h2>${my ? "This run failed" : "This run failed, and nothing was saved"}</h2><p>${what}</p>${steps}
+      ${my ? "<p>MySQL can only undo row changes made since the last create, alter or drop command, so some earlier changes may have been saved.</p>" : ""}<p>${fix}</p>
+      <div style="margin-top:.8rem"><button class="btn primary" data-act="edit" data-id="${esc(l.id)}">Change this job</button></div>`;
+  } else ex = `<h2>${live ? "This run is still going" : "This run did not finish"}</h2><p>${live ? "This screen updates by itself."
+      : "It started but never reported an end. The computer may have been switched off part-way. Nothing was saved from this run."}</p>${steps}`;
+  const body = r.lines.map((line) => {
+    const e = esc(line);
+    if (ERROR_LINE.test(line.trim()) || /^Msg \d+, Level \d+|Could not send email/.test(line)) return `<span class="e">${e}</span>`;
+    if (line.startsWith("===")) return `<span class="m">${e}</span>`;
+    if (line.startsWith("#####")) return `<span class="f">${e}</span>`;
+    return e;
+  }).join("\n");
+  html += `<div class="logwrap"><nav class="runs" aria-label="Runs">` + runs.map((x, i) =>
+    `<button type="button" class="${i === l.pick ? "on" : ""}" data-act="pickrun" data-i="${i}">
+      <span class="tag ${x.result === "ok" ? "ok" : x.result === "failed" ? "bad" : "hold"}">${x.result === "ok" ? "Worked" : x.result === "failed" ? "Failed" : "Did not finish"}</span>
+      <span class="when">${esc(when(x.start))}</span></button>`).join("") + `</nav>
+    <div><div class="explain">${ex}</div>
+    <details class="fulllog" ${l.open ? "open" : ""}><summary>Show the full log for this run</summary>
+      <pre class="log" tabindex="0">${body}</pre>
+      <p class="hint" style="margin-top:.6rem; max-width:none">This is what to send to a technical person if you need help. The whole file is at ${esc(l.path)}</p></details></div></div>`;
+  return html;
+}
+
+/* ---------- drawing ---------- */
+// Names the control the keyboard is on, so it can be found again after the screen is redrawn.
+function focusKey(el) {
+  const d = el && el.dataset;
+  if (!d || !el.closest || !el.closest("#app")) return null;
+  if (d.bind) return "bind:" + d.bind;
+  if (d.actChange) return "change:" + d.actChange;
+  if (d.act) return "act:" + [d.act, d.value, d.id, d.i, d.step].join("|");
+  return null;
+}
+function render() {
+  if (stopped) return;
+  const app = $("#app");
+  const keep = focusKey(document.activeElement);
+  if (view === "home") { lastHome = renderHome(); app.innerHTML = lastHome; }
+  else if (view === "setup") { app.innerHTML = renderSetup(); saveDraft(); }
+  else if (view === "done") app.innerHTML = renderDone();
+  else if (view === "log") app.innerHTML = renderLog();
+  $("#homeBtn").hidden = view === "home";
+  $("#where").textContent = S.system ? "on " + (S.system.computer || "this computer") : "";
+  paintUpdate();
+  // In the program's own window, closing the window closes the program, so the button is not needed.
+  if (S.system && S.system.own_window) { const q = document.querySelector('header [data-act="quit"]'); if (q) q.hidden = true; }
+  if (keep) { const el = Array.from(app.querySelectorAll("[data-bind],[data-act],[data-act-change]")).find((x) => focusKey(x) === keep); if (el) el.focus({ preventScroll: true }); }
+  if (view === "setup" && W.step === 5) wireDrop();
+  // A problem is brought into view, so it is not hidden below the edge of the window.
+  if (view === "setup" && W.msg && W.msg.kind === "bad") { const m = app.querySelector(".pane > .msg"); if (m) m.scrollIntoView({ block: "nearest" }); }
+}
+function go(v) { view = v; render(); window.scrollTo(0, 0); schedulePoll(); }
+
+async function refresh(fresh) {
+  try { S = await api(fresh ? "POST" : "GET", fresh ? "refresh" : "state"); paintUpdate(); }
+  catch (e) { if (e.gone) return showGone(); toast(e.message, true); }
+}
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  if (stopped) return;
+  const busy = S.jobs.some((j) => j.running) || (L && L.running);
+  pollTimer = setTimeout(async () => {
+    if (view === "home") {
+      await refresh();
+      // Only redraw when something changed, so keyboard focus and screen readers are left alone.
+      if (view === "home" && !stopped && !$("#modal").innerHTML && renderHome() !== lastHome) render();
+    }
+    else if (view === "log" && L) { await loadLog(L.id, true); }
+    schedulePoll();
+  }, busy ? 1500 : 6000);
+}
+// Updates arrive quietly in the background. The only sign is one button in the top bar, once a new
+// version is downloaded and checked. Nothing pops up and nothing has to be decided before then.
+function paintUpdate() {
+  const u = S.system && S.system.update, b = $("#updBtn");
+  $("#ver").textContent = S.system && S.system.version && !stopped ? "Version " + S.system.version : "";
+  if (!u || stopped || (u.status !== "ready" && u.status !== "manual")) { b.hidden = true; return; }
+  b.hidden = false;
+  b.textContent = u.status === "ready" ? "Restart to update" : "Update available";
+  b.title = u.status === "ready" ? "Version " + u.version + " is ready. Restarting takes about 5 seconds. Your jobs are kept."
+    : "Version " + u.version + " is available.";
+}
+setInterval(async () => {
+  if (stopped || updating || !S.system || !S.system.update) return;
+  try { S.system.update = await api("GET", "update"); paintUpdate(); } catch (e) { /* the next look will try again */ }
+}, 60000);
+let updating = false;
+async function restartToUpdate() {
+  const from = S.system.version, own = S.system.own_window;
+  try { await api("POST", "update/restart"); } catch (e) { return toast(e.message, true); }
+  updating = true; clearTimeout(pollTimer);
+  $("#modal").innerHTML = ""; $("#updBtn").hidden = true; $("#homeBtn").hidden = true;
+  const q = document.querySelector('header [data-act="quit"]'); if (q) q.hidden = true;
+  $("#app").innerHTML = `<section class="empty"><h1>Updating SQL Cron Pipeline</h1>
+    <p>About 5 seconds. ${own ? "This window closes and the new one opens by itself." : "This page comes back by itself."}</p>
+    <p>Your jobs and their schedule are not touched.</p></section>`;
+  window.scrollTo(0, 0);
+  // In the browser, the same page waits for the new version to answer, then loads it.
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 700));
+    // Each try gives up after 2 seconds, so a connection to the old program cannot hold the page up.
+    const stop = new AbortController(), giveUp = setTimeout(() => stop.abort(), 2000);
+    try {
+      const res = await fetch("/api/state", { headers: { "X-Key": KEY }, cache: "no-store", signal: stop.signal });
+      const s = await res.json();
+      if (s.system && s.system.version !== from) { location.reload(); return; }
+    } catch (e) { /* still restarting */ }
+    clearTimeout(giveUp);
+  }
+  $("#app").innerHTML = `<section class="empty"><h1>Almost done</h1>
+    <p>The new version is in place, but it did not start by itself.</p><p>Close this and start SQL Cron Pipeline again.</p></section>`;
+}
+function showGone() {
+  stopped = true; clearTimeout(pollTimer);
+  $("#modal").innerHTML = "";
+  $("#app").innerHTML = `<section class="empty"><h1>SQL Cron Pipeline is closed</h1>
+    <p>Nothing more to do here. ${S.system && S.system.own_window ? "This window closes by itself." : "You can close this browser tab."}</p>
+    <p>Your scheduled jobs keep running by themselves. To see them again, start SQL Cron Pipeline the same way you did before.</p></section>`;
+  $("#homeBtn").hidden = true;
+  const q = document.querySelector('header [data-act="quit"]'); if (q) q.hidden = true;
+  $("#where").textContent = "closed";
+  document.title = "SQL Cron Pipeline (closed)";
+  window.scrollTo(0, 0);
+  try { window.close(); } catch (e) { /* browsers only allow this for tabs a script opened */ }
+}
+function dialog(title, text, okLabel, onOk, danger) {
+  $("#modal").innerHTML = `<div class="veil"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+    <h2 id="dlgT">${esc(title)}</h2><p>${esc(text)}</p>
+    <div class="foot"><button class="btn" data-act="closedialog">Cancel</button>
+    <button class="btn ${danger ? "danger" : "primary"}" id="dlgOk">${esc(okLabel)}</button></div></div></div>`;
+  $("#dlgOk").onclick = () => { $("#modal").innerHTML = ""; onOk(); };
+  $("#dlgOk").focus();
+}
+async function loadLog(id, quiet) {
+  try {
+    const d = await api("GET", "jobs/" + encodeURIComponent(id) + "/log");
+    const same = L && L.id === id;
+    const pick = same ? L.pick : 0;
+    const grew = same && splitRuns(d.text).length > splitRuns(L.text).length;
+    const fl = document.querySelector(".fulllog");
+    const changed = !same || d.text !== L.text || d.running !== L.running;
+    L = Object.assign(d, { id, pick: grew ? 0 : pick, open: fl ? fl.open : (same ? L.open : false) });
+    if (view === "log" && changed) render();
+  } catch (e) { if (e.gone) return showGone(); if (!quiet) toast(e.message, true); }
+}
+
+/* ---------- setup logic ---------- */
+function checkStep(i) {
+  const w = W, m = w.mail;
+  if (i === 0) {
+    if (!w.name.trim()) { w.name = suggestName(); w.nameTouched = false; }
+    if (nameTaken(w.name, w.id)) return ['You already have a job called "' + w.name.trim() + '". Please give this one a different name, for example "' + w.name.trim() + ' 2".', "name"];
+    if (!local() && !w.folder.trim()) return ["Please say which folder the package will go in.", "folder"];
+  }
+  if (i === 1 && !w.client.trim()) return ["Please say where " + engineInfo().tool + " is.", "client"];
+  if (i === 2) {
+    if (!w.host.trim()) return ["Please fill in the database computer.", "host"];
+    if (!(w.engine === "mssql" && !w.port.trim()) && !/^\d+$/.test(w.port.trim())) return ["The port should be a number" + (engineInfo().port ? ", usually " + engineInfo().port + "." : "."), "port"];
+    if (!w.db.trim()) return ["Please fill in the database name.", "db"];
+    if (!(w.engine === "mssql" && w.target === "windows" && w.auth === "windows") && !w.user.trim()) return ["Please fill in the user name.", "user"];
+  }
+  if (i === 3) {
+    if (!/^\d\d:\d\d$/.test(w.time)) return ["Please choose a time of day.", "time"];
+    if (!w.days.length) return ["Please choose at least one day.", "days"];
+  }
+  if (i === 4 && m.when !== "off") {
+    if (!m.to.trim()) return ["Please type the address to send the email to.", "mail.to"];
+    if (w.target === "windows") {
+      if (!m.from.trim()) return ["Please type the address the email is sent from.", "mail.from"];
+      if (!m.preset) return ["Please choose your email provider.", null];
+      if (!m.server.trim()) return ["Please fill in the email server, or choose your provider.", "mail.server"];
+      if (local() && m.user.trim() && !m.password && !w.hasMailPw) return ["Please type the email password. Without it the email cannot be sent.", "mail.password"];
+    }
+  }
+  if (i === 5 && !w.files.length) return ["Please add at least one SQL file.", null];
+  return null;
+}
+function fail(text, bind, extra) {
+  W.msg = Object.assign({ kind: "bad", text }, extra || {}); W.busy = false; render();
+  if (bind) { const el = document.querySelector(`[data-bind="${bind}"]`); if (el) { el.classList.add("err"); el.focus(); } }
+}
+function payload() {
+  const w = W;
+  return { target: w.target, name: w.name, folder: w.folder, engine: w.engine, client: w.client, auth: w.auth, host: w.host, port: w.port, db: w.db, user: w.user,
+    password: w.password, time: w.time, days: w.days, enabled: w.enabled, job_id: w.id,
+    mail: { when: w.mail.when, to: w.mail.to, from: w.mail.from, server: w.mail.server, port: w.mail.port, ssl: w.mail.ssl,
+      user: w.mail.user, password: w.mail.password },
+    files: w.files.map((f) => (f.existing ? { existing: f.existing } : { name: f.name, data: f.data })) };
+}
+async function doCheckClient() {
+  W.msg = null; W.busy = true; render();
+  try { W.clientInfo = await api("POST", "check-client", { engine: W.engine, path: W.client }); W.client = W.clientInfo.path; W.busy = false; render(); return true; }
+  catch (e) { W.clientInfo = null; W.showClient = true; fail(e.message, "client"); return false; }
+}
+async function doTestConn() {
+  W.msg = null; W.busy = true; render();
+  try { W.conn = await api("POST", "test-connection", payload()); }
+  catch (e) { W.conn = { ok: false, message: e.message }; }
+  W.busy = false;
+  if (!W.conn.ok) { W.msg = { kind: "bad", text: W.conn.message, detail: W.conn.detail, skip: true }; }
+  render(); return W.conn.ok;
+}
+async function doTestMail() {
+  W.msg = null; W.busy = true; render();
+  try { W.mailTest = await api("POST", "test-email", payload()); } catch (e) { W.mailTest = { ok: false, message: e.message }; }
+  W.busy = false;
+  if (!W.mailTest.ok) W.msg = { kind: "bad", text: W.mailTest.message + " Until this works, no email reports will arrive.", detail: W.mailTest.detail, skip: true };
+  render(); return W.mailTest.ok;
+}
+async function next() {
+  const w = W, bad = checkStep(w.step);
+  if (bad) return fail(bad[0], bad[1]);
+  w.msg = null;
+  if (local() && w.step === 1 && !(w.clientInfo && w.clientInfo.path === w.client)) { if (!(await doCheckClient())) return; }
+  if (local() && w.step === 2 && !w.connSkip && !(w.conn && w.conn.ok)) { if (!(await doTestConn())) return; }
+  if (local() && w.step === 4 && w.mail.when !== "off" && !w.mailSkip && !(w.mailTest && w.mailTest.ok)) { if (!(await doTestMail())) return; }
+  if (w.step === 0 && !local() && !w.client) w.client = defaultClient();
+  w.step += 1; w.reached = Math.max(w.reached, w.step); render(); window.scrollTo(0, 0);
+}
+async function finish() {
+  const w = W;
+  for (let i = 0; i < 6; i++) { const bad = checkStep(i); if (bad) { w.step = i; return fail(bad[0], bad[1]); } }
+  w.msg = null; w.busy = true; render();
+  try {
+    if (!local()) {
+      const res = await api("POST", "export", payload(), true);
+      const blob = await res.blob();
+      const name = (/filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") || "") || [])[1] || "sql_pipeline_job.zip";
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      R = { exported: true, file: name };
+    } else {
+      R = await api("POST", w.mode === "edit" ? "jobs/" + encodeURIComponent(w.id) : "jobs", payload());
+    }
+    if (w.mode === "new") clearDraft();
+    W = null; await refresh(); go("done");
+  } catch (e) {
+    if (e.gone) return showGone();
+    if (e.field && FIELD_STEP[e.field] != null) w.step = FIELD_STEP[e.field];
+    fail(e.message, e.field ? e.field.replace("mail_", "mail.") : null);
+  }
+}
+function addFiles(list) {
+  const skipped = [], read = [];
+  const jobs = Array.from(list).map((file, i) => new Promise((resolve) => {
+    if (!/\.sql$/i.test(file.name)) { skipped.push(file.name); return resolve(); }
+    if (file.size > 20 * 1024 * 1024) { skipped.push(file.name + " (larger than 20 MB)"); return resolve(); }
+    const fr = new FileReader();
+    fr.onload = () => { read[i] = { name: file.name, data: String(fr.result).split(",")[1] || "" }; resolve(); };
+    fr.onerror = () => { skipped.push(file.name); resolve(); };
+    fr.readAsDataURL(file);
+  }));
+  Promise.all(jobs).then(() => {
+    if (!W) return;
+    // Files chosen together go in name order (1, 2, 10), whatever order the computer handed them over in.
+    const batch = read.filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+    const replaced = [];
+    let added = 0;
+    for (const f of batch) {
+      const at = W.files.findIndex((x) => x.name.toLowerCase() === f.name.toLowerCase());
+      // A file with a name that is already in the list takes that one's place, and keeps its position.
+      if (at >= 0) { W.files[at] = f; replaced.push(f.name); } else { W.files.push(f); added++; }
+    }
+    W.msg = null; render(); saveDraftSoon();
+    if (skipped.length) toast("Not added: " + skipped.join(", ") + ". Only .sql files can be added.", true);
+    else if (replaced.length) toast("Replaced with the new copy: " + replaced.join(", ") + ".");
+    else if (added > 1) toast("Added in name order. Use Up and Down to change the order.");
+  });
+}
+function wireDrop() {
+  const drop = $("#drop"), pick = $("#filepick");
+  if (!drop) return;
+  pick.onchange = () => { addFiles(pick.files); pick.value = ""; };
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); addFiles(e.dataTransfer.files); };
+}
+
+/* ---------- actions ---------- */
+async function jobAction(id, act, okText) {
+  try {
+    const res = await api("POST", "jobs/" + encodeURIComponent(id) + "/" + act);
+    if (res.jobs) S = res; else await refresh();
+    if (okText) toast(okText);
+    if (view === "log" && L) { L.running = act === "run" ? true : L.running; await loadLog(L.id, true); }
+    render(); schedulePoll();
+  } catch (e) { if (e.gone) return showGone(); toast(e.message, true); }
+}
+const unsaved = () => !!(view === "setup" && W && W.mode === "edit" && W.orig && W.orig !== JSON.stringify(payload()));
+const jobName = (id) => (S.jobs.find((j) => j.id === id) || {}).name || "this job";
+
+const ACT = {
+  home: async () => {
+    if (unsaved()) return dialog("Leave without saving?", "The changes on this screen are not saved yet and would be lost.", "Leave", () => { W = null; ACT.home(); }, true);
+    W = null; L = null; R = null; await refresh(); go("home");
+  },
+  showjob: (d) => {
+    const row = document.getElementById("job-" + d.id);
+    if (!row) return;
+    row.scrollIntoView({ block: "center", behavior: "smooth" });
+    row.classList.remove("flash"); void row.offsetWidth; row.classList.add("flash");
+  },
+  showpw: (d, el) => {
+    const box = el.parentElement.querySelector("input"), show = box.type === "password";
+    box.type = show ? "text" : "password"; el.textContent = show ? "Hide" : "Show"; el.setAttribute("aria-pressed", String(show)); box.focus();
+  },
+  usetime: (d) => { W.time = d.value; W.msg = null; render(); },
+  new: () => { clearDraft(); W = blankSetup(); go("setup"); },
+  resumedraft: () => {
+    const d = loadDraft();
+    if (!d) return go("home");
+    W = Object.assign(blankSetup(), d); W.mail = Object.assign(blankSetup().mail, d.mail || {});
+    if (!S.system.engines.some((e) => e.id === W.engine)) W.engine = "pg";
+    if (!W.name.trim() || (!W.nameTouched && nameTaken(W.name))) W.name = suggestName();
+    const notes = [];
+    const needsPw = local() && !(W.engine === "mssql" && W.auth === "windows");
+    if (needsPw && W.step > 2) { W.step = 2; notes.push("Passwords are never kept, so type the database password again."); }
+    else if (needsPw && W.step === 2) notes.push("Passwords are never kept, so type the password again.");
+    if (W.filesDropped) { W.filesDropped = false; W.reached = Math.min(W.reached, 5); if (W.step > 5) W.step = 5; notes.push("The SQL files were too large to keep, so add them again at the files step."); }
+    W.reached = Math.max(W.reached, W.step);
+    W.msg = { kind: "info", text: "Picked up where you stopped. " + notes.join(" ") };
+    go("setup");
+  },
+  dropdraft: () => dialog("Throw away the unfinished job?", "The answers you typed for it are removed. Nothing else changes.", "Throw it away",
+    () => { clearDraft(); render(); }, true),
+  showclient: () => { W.showClient = true; render(); },
+  edit: (d) => { const j = S.jobs.find((x) => x.id === d.id); if (j) { W = setupFromJob(j); W.orig = JSON.stringify(payload()); go("setup"); } },
+  cancel: () => {
+    if (unsaved()) return dialog("Leave without saving?", "The changes on this screen are not saved yet and would be lost.", "Leave", () => { W = null; go("home"); }, true);
+    const kept = W && W.mode === "new" && (saveDraft(), !!loadDraft());
+    W = null; go("home");
+    if (kept) toast("Kept as an unfinished job. Continue it from this screen whenever you like.");
+  },
+  back: () => { W.msg = null; W.step -= 1; render(); window.scrollTo(0, 0); },
+  goto: (d) => { const i = +d.step; if (i <= W.reached) { W.msg = null; W.step = i; render(); window.scrollTo(0, 0); } },
+  next, finish,
+  target: (d) => {
+    W.target = d.value; W.clientInfo = null; W.conn = null;
+    W.client = local() ? (engineInfo().found[0] || "") : defaultClient();
+    if (W.target !== "windows") W.auth = "password";
+    if (local()) { /* nothing more to prepare */ }
+    else if (!W.folder || /^(C:\\sql_pipeline|\/opt\/sql_pipeline)/.test(W.folder)) {
+      const slug = (W.name || "job").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "job";
+      W.folder = W.target === "windows" ? "C:\\sql_pipeline\\" + slug : "/opt/sql_pipeline/" + slug;
+    }
+    render();
+  },
+  engine: (d) => {
+    if (W.engine === d.value) return;
+    const oldPort = engineInfo().port;
+    W.engine = d.value; W.clientInfo = null; W.conn = null; W.connSkip = false; W.msg = null; W.hasPw = false;
+    W.client = local() ? (engineInfo().found[0] || "") : defaultClient();
+    if (!W.port || W.port === oldPort) W.port = engineInfo().port;
+    W.auth = W.engine === "mssql" && W.target === "windows" ? "windows" : "password";
+    render();
+  },
+  auth: (d) => { W.auth = d.value; W.conn = null; W.connSkip = false; W.msg = null; render(); },
+  pickclient: (d) => { W.client = d.value; W.clientInfo = null; W.msg = null; doCheckClient(); },
+  checkclient: () => doCheckClient(),
+  lookagain: async () => { await refresh(); if (!W.client) W.client = engineInfo().found[0] || ""; render(); },
+  testconn: () => { const bad = checkStep(2); if (bad) return fail(bad[0], bad[1]); doTestConn(); },
+  skipconn: () => { if (W.step === 4) W.mailSkip = true; else W.connSkip = true; W.msg = null; next(); },
+  day: (d) => { const i = +d.value; W.days = W.days.includes(i) ? W.days.filter((x) => x !== i) : W.days.concat(i).sort(); W.msg = null; render(); },
+  days: (d) => { W.days = d.value === "all" ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4]; W.msg = null; render(); },
+  enabled: (d) => { W.enabled = d.value === "yes"; render(); },
+  mailwhen: (d) => { W.mail.when = d.value; W.msg = null; W.mailTest = null; render(); },
+  testmail: () => { const bad = checkStep(4); if (bad) return fail(bad[0], bad[1]); doTestMail(); },
+  pickfiles: () => $("#filepick").click(),
+  up: (d) => { const i = +d.i; [W.files[i - 1], W.files[i]] = [W.files[i], W.files[i - 1]]; render(); },
+  down: (d) => { const i = +d.i; [W.files[i + 1], W.files[i]] = [W.files[i], W.files[i + 1]]; render(); },
+  rmfile: (d) => { W.files.splice(+d.i, 1); render(); },
+  run: (d) => jobAction(d.id, "run", "Started. This screen updates by itself."),
+  pause: (d) => jobAction(d.id, "pause", "Switched off. It will not run until you switch it on."),
+  resume: (d) => jobAction(d.id, "resume", "Switched on."),
+  log: async (d) => { L = { id: d.id, name: jobName(d.id), text: "", pick: 0, running: false, path: "" }; go("log"); await loadLog(d.id); },
+  runandlog: async (d) => { L = { id: d.id, name: jobName(d.id), text: "", pick: 0, running: true, path: "" }; go("log"); await jobAction(d.id, "run"); },
+  reloadlog: () => loadLog(L.id),
+  pickrun: (d) => { const fl = document.querySelector(".fulllog"); L.open = fl ? fl.open : false; L.pick = +d.i; render(); },
+  askdelete: (d) => dialog("Delete " + jobName(d.id) + "?",
+    "This removes the job from the schedule and deletes its copies of the SQL files and its log. Your original files and your database are not touched. This cannot be undone.",
+    "Delete the job", () => jobAction(d.id, "delete", "Deleted."), true),
+  askclear: (d) => dialog("Clear the log?", "This deletes the record of every past run of this job. The job itself is not changed.",
+    "Clear the log", async () => { try { await api("POST", "jobs/" + encodeURIComponent(d.id) + "/clear-log"); await loadLog(d.id); toast("Log cleared."); } catch (e) { toast(e.message, true); } }, true),
+  closedialog: () => { $("#modal").innerHTML = ""; },
+  lang: () => {
+    const suggested = W && W.mode === "new" && !W.nameTouched;
+    setLang(LANG === "ar" ? "en" : "ar", true);
+    if (suggested) { W.name = suggestName(); render(); }
+  },
+  update: () => {
+    const u = S.system.update;
+    if (u.status === "manual") return dialog("Version " + u.version + " is available",
+      "This program cannot replace its own file in the folder it is in. " + (u.page ? "Download the new version from " + u.page + " and use it in place of this one." : "Download the new version from the place you got this one, and use it in place of this one.") + " Your jobs are kept.",
+      "OK", () => {});
+    // An unfinished new job is kept as a draft. Only unsaved changes to an existing job would be lost, so ask first.
+    if (view === "setup" && W && W.mode === "edit") return dialog("Restart to update?",
+      "The changes on this screen are not saved yet and would be lost. Restarting takes about 5 seconds.", "Restart now", restartToUpdate);
+    restartToUpdate();
+  },
+  quit: () => dialog("Close SQL Cron Pipeline?", "Your scheduled jobs keep running by themselves. Start the program again whenever you want to check on them.",
+    "Close the program", async () => { try { await api("POST", "quit"); } catch (e) { /* already gone */ } showGone(); }),
+};
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-act]");
+  if (!t || t.disabled) return;
+  const fn = ACT[t.dataset.act];
+  if (fn) fn(t.dataset, t);
+});
+document.addEventListener("input", (e) => {
+  const b = e.target.dataset && e.target.dataset.bind;
+  if (!b || !W) return;
+  const parts = b.split("."); let o = W;
+  while (parts.length > 1) o = o[parts.shift()];
+  o[parts[0]] = e.target.value;
+  if (b === "name") W.nameTouched = true;
+  saveDraftSoon();
+  e.target.classList.remove("err");
+  if (b === "client") W.clientInfo = null;
+  if (["host", "port", "db", "user", "password"].includes(b)) { W.conn = null; W.connSkip = false; }
+  if (b.startsWith("mail.")) { W.mailTest = null; W.mailSkip = false; }
+  if (b === "mail.from" && W.mail.preset && W.mail.preset !== "other") W.mail.user = W.mail.from;
+});
+// A database address copied from somewhere else ("postgres://user@host:5432/sales", or "Server=...;Database=...")
+// is split into the boxes, so nobody has to pick it apart by hand.
+function parseConn(text) {
+  let s = String(text || "").trim();
+  if (!s || s.length > 2000) return null;
+  s = s.replace(/^jdbc:/i, "");
+  const out = {}, dec = (x) => { try { return decodeURIComponent(x); } catch (e) { return x; } };
+  const pairs = (list) => {
+    for (const part of list) {
+      const at = part.indexOf("="); if (at < 1) continue;
+      const k = part.slice(0, at).trim().toLowerCase(), v = part.slice(at + 1).trim().replace(/^(['"])(.*)\1$/, "$2");
+      if (!v) continue;
+      if (["server", "data source", "host", "hostaddr", "address", "addr"].includes(k)) {
+        const m = /^(?:tcp:)?([^,]+?)(?:,(\d+))?$/.exec(v); if (m) { out.host = m[1].trim(); if (m[2]) out.port = m[2]; }
+      } else if (k === "port") { if (/^\d+$/.test(v)) out.port = v; }
+      else if (["database", "dbname", "initial catalog", "databasename"].includes(k)) out.db = v;
+      else if (["user id", "uid", "user", "username", "user name"].includes(k)) out.user = v;
+      else if (["password", "pwd"].includes(k)) out.password = v;
+    }
+  };
+  const m = /^([a-z][a-z0-9+.-]*):\/\/(?:([^:@\/]*)(?::([^@\/]*))?@)?(\[[^\]]+\]|[^:\/?;,\s]+)(?::(\d+))?(?:\/([^?;\s]*))?(.*)$/i.exec(s);
+  if (m) {
+    const scheme = m[1].toLowerCase();
+    out.engine = /^postgres/.test(scheme) ? "pg" : /^(mysql|mariadb)/.test(scheme) ? "mysql" : /^(sqlserver|mssql)/.test(scheme) ? "mssql" : null;
+    if (!out.engine) return null;
+    if (m[2]) out.user = dec(m[2]);
+    if (m[3]) out.password = dec(m[3]);
+    out.host = m[4]; if (m[5]) out.port = m[5]; if (m[6]) out.db = dec(m[6]);
+    pairs((m[7] || "").replace(/^[?;]/, "").split(/[;&]/));
+  } else if (/(^|[;\s])(server|data source|host|dbname|database|initial catalog)\s*=/i.test(s)) {
+    pairs(s.includes(";") ? s.split(";") : s.split(/\s+(?=[a-z]+\s*=)/i));
+  } else return null;
+  return out.host ? out : null;
+}
+document.addEventListener("paste", (e) => {
+  if (!W || view !== "setup" || !e.target.dataset || e.target.dataset.bind !== "host") return;
+  const c = parseConn((e.clipboardData || window.clipboardData).getData("text"));
+  if (!c) return;
+  e.preventDefault();
+  W.host = c.host;
+  if (c.port) W.port = c.port;
+  if (c.db) W.db = c.db;
+  if (c.user) { W.user = c.user; if (W.engine === "mssql") W.auth = "password"; }
+  if (c.password && local()) W.password = c.password;
+  W.conn = null; W.connSkip = false; W.msg = null; render(); saveDraftSoon();
+  if (c.engine && c.engine !== W.engine) toast("That address is for " + engineInfo(c.engine).label + ", but this job is set up for " + engineInfo().label + ". Go back one step if the database type is wrong.", true);
+  else toast("Filled in from what you pasted. Check each box.");
+});
+// The sending address is suggested from the receiving one, and the provider is worked out from the address.
+function inferMail(bind) {
+  const m = W.mail; let changed = false;
+  if (W.target !== "windows") return false;
+  if (bind === "mail.to" && !m.from.trim() && /^[^\s,;@]+@[^\s,;@]+\.[^\s,;@]+$/.test(m.to.trim())) { m.from = m.to.trim(); changed = true; }
+  const dom = (m.from.split("@")[1] || "").trim().toLowerCase();
+  const p = /^(gmail|googlemail)\.com$/.test(dom) ? "gmail" : /^(outlook|hotmail|live|msn)\.[a-z.]+$/.test(dom) ? "outlook" : "";
+  const map = { gmail: "smtp.gmail.com", outlook: "smtp-mail.outlook.com" };
+  if (p && p !== m.preset && (!m.preset || m.presetAuto)) { m.preset = p; m.presetAuto = true; m.server = map[p]; m.port = "587"; m.ssl = true; changed = true; }
+  if (m.preset && m.preset !== "other") { if (m.user !== m.from) { m.user = m.from; changed = true; } }
+  else if (!m.user && m.from) { m.user = m.from; changed = true; }
+  if (changed) { W.mailTest = null; W.mailSkip = false; }
+  return changed;
+}
+document.addEventListener("focusin", (e) => {
+  // The suggested name is selected when its box is entered, so typing replaces it in one go.
+  if (W && !W.nameTouched && W.mode === "new" && e.target.dataset && e.target.dataset.bind === "name") e.target.select();
+});
+document.addEventListener("change", (e) => {
+  if (e.target.dataset && e.target.dataset.actChange === "mailpreset" && W) {
+    const p = e.target.value, m = W.mail; m.preset = p; m.presetAuto = false;
+    const map = { gmail: "smtp.gmail.com", outlook: "smtp-mail.outlook.com", m365: "smtp.office365.com" };
+    if (map[p]) { m.server = map[p]; m.port = "587"; m.ssl = true; m.user = m.from; }
+    else if (p === "other" && Object.values(map).includes(m.server)) { m.server = ""; }
+    W.msg = null; render();
+  }
+  // Redrawn a moment later, once the keyboard has moved to the next box, so that box keeps the keyboard.
+  if (e.target.dataset && (e.target.dataset.bind === "mail.from" || e.target.dataset.bind === "mail.to") && W && inferMail(e.target.dataset.bind)) setTimeout(() => { if (W && view === "setup") render(); }, 0);
+  if (e.target.dataset && e.target.dataset.bind === "host" && W) {
+    const hp = /^([^\s:\/\\,]+):(\d{2,5})$/.exec(W.host.trim());
+    if (hp) { W.host = hp[1]; W.port = hp[2]; setTimeout(() => { if (W && view === "setup") render(); }, 0); }
+  }
+  if (e.target.dataset && (e.target.dataset.actChange === "hour" || e.target.dataset.actChange === "minute") && W) {
+    const p = W.time.split(":");
+    if (e.target.dataset.actChange === "hour") p[0] = e.target.value; else p[1] = e.target.value;
+    W.time = p.join(":"); W.msg = null; render();
+    const again = document.querySelector(`[data-act-change="${e.target.dataset.actChange}"]`); if (again) again.focus();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("#modal").innerHTML) $("#modal").innerHTML = "";
+  if (e.key === "Enter" && view === "setup" && e.target.tagName === "INPUT" && e.target.type !== "file") { e.preventDefault(); (W.step === 6 ? finish : next)(); }
+});
+
+setLang(firstLang());
+(async function start() {
+  await refresh();
+  if (S.system && (S.system.lang === "ar" || S.system.lang === "en") && S.system.lang !== LANG) setLang(S.system.lang);
+  if (!S.system) { $("#app").innerHTML = `<section class="empty"><h1>Could not load</h1><p>Close this and start SQL Cron Pipeline again.</p></section>`; return; }
+  go("home");
+})();
+</script>
+</body>
+</html>

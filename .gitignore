@@ -1,0 +1,14 @@
+# The finished programs. build.bat makes them; they are published under
+# "Releases" on GitHub, not stored in the source.
+/SQL Cron Pipeline.exe
+/sql-cron-pipeline-linux-x64
+
+# The files build.bat prepares for an update.
+/release/
+
+# The build's working files.
+target/
+
+# The secret key that signs updates must never be in the repository.
+*release_key*
+*.key
