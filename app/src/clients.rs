@@ -212,20 +212,44 @@ fn pg_key(host: &str, port: &str, db: &str, user: &str) -> String {
     format!("{}:{}:{}:{}:", pg_escape(host), pg_escape(port), pg_escape(db), pg_escape(user))
 }
 
-/// Adds or replaces one line in the PostgreSQL password file. Other lines are kept.
-pub fn save_pg_password(host: &str, port: &str, db: &str, user: &str, password: &str) -> R<()> {
-    let path = pgpass_file();
-    let key = pg_key(host, port, db, user);
-    let mut lines: Vec<String> = Vec::new();
-    if path.exists() {
-        lines = read_lossy(&path)?
-            .lines()
-            .filter(|l| !l.trim().is_empty() && !l.starts_with(&key))
-            .map(|l| l.to_string())
-            .collect();
+fn pg_unescape(text: &str) -> String {
+    let mut out = String::new();
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            if let Some(next) = chars.next() {
+                out.push(next);
+            }
+        } else {
+            out.push(c);
+        }
     }
-    lines.push(format!("{}{}", key, pg_escape(password)));
-    write_private(&path, &(lines.join("\n") + "\n"))?;
+    out
+}
+
+/// The password an older version of this program saved in the computer-wide PostgreSQL password file.
+fn shared_pg_password(host: &str, port: &str, db: &str, user: &str) -> Option<String> {
+    let key = pg_key(host, port, db, user);
+    let text = read_lossy(&pgpass_file()).ok()?;
+    let line = text.lines().find(|l| l.starts_with(&key))?;
+    Some(pg_unescape(&line[key.len()..]))
+}
+
+/// A PostgreSQL password file that belongs to one job. It holds that job's password and nothing else.
+fn pg_job_text(password: &str) -> String {
+    format!("*:*:*:*:{}\n", pg_escape(password))
+}
+
+/// A job made by an older version kept its PostgreSQL password in the computer-wide file.
+/// Gives the job its own copy, so it no longer depends on that file. Does nothing when there is none.
+pub fn adopt_pg_password(cfg: &Value, job_dir: &Path) -> R<()> {
+    let own = db_secret_file("pg", job_dir);
+    if own.exists() {
+        return Ok(());
+    }
+    if let Some(pw) = shared_pg_password(&s(cfg, "host"), &s(cfg, "port"), &s(cfg, "db"), &s(cfg, "user")) {
+        write_private(&own, &pg_job_text(&pw))?;
+    }
     Ok(())
 }
 
@@ -237,9 +261,17 @@ pub fn has_pg_password(host: &str, port: &str, db: &str, user: &str) -> bool {
     }
 }
 
-/// Where a job keeps its database password, for databases with no password file of their own.
+/// Where a job keeps its own database password. Every job has its own file, in its own folder.
+pub const DB_SECRET_NAMES: [&str; 3] = ["pgpass.conf", "db.cnf", "dbpass.txt"];
+pub fn db_secret_name(engine: &str) -> &'static str {
+    match engine {
+        "pg" => "pgpass.conf",
+        "mysql" => "db.cnf",
+        _ => "dbpass.txt",
+    }
+}
 pub fn db_secret_file(engine: &str, job_dir: &Path) -> PathBuf {
-    job_dir.join(if engine == "mysql" { "db.cnf" } else { "dbpass.txt" })
+    job_dir.join(db_secret_name(engine))
 }
 
 /// A MySQL option file holding the password, so it never appears on a command line.
@@ -268,7 +300,7 @@ pub fn save_db_password(cfg: &Value, password: &str, job_dir: &Path) -> R<()> {
     }
     let engine = engine_or_pg(cfg);
     if engine == "pg" {
-        save_pg_password(&s(cfg, "host"), &s(cfg, "port"), &s(cfg, "db"), &s(cfg, "user"), password)?;
+        write_private(&db_secret_file(engine, job_dir), &pg_job_text(password))?;
     } else if engine == "mysql" {
         write_private(&db_secret_file(engine, job_dir), &mysql_option_text(password)?)?;
     } else {
@@ -280,7 +312,8 @@ pub fn save_db_password(cfg: &Value, password: &str, job_dir: &Path) -> R<()> {
 pub fn has_db_password(cfg: &Value, job_dir: &Path) -> bool {
     let engine = engine_or_pg(cfg);
     if engine == "pg" {
-        return has_pg_password(&s(cfg, "host"), &s(cfg, "port"), &s(cfg, "db"), &s(cfg, "user"));
+        return db_secret_file(engine, job_dir).exists()
+            || has_pg_password(&s(cfg, "host"), &s(cfg, "port"), &s(cfg, "db"), &s(cfg, "user"));
     }
     match read_lossy(&db_secret_file(engine, job_dir)) {
         Ok(text) => {
@@ -329,6 +362,9 @@ pub fn explain_db_error(out: &str) -> &'static str {
     if has("certificate") {
         return "The database's security certificate could not be checked.";
     }
+    if has("does not support ssl") || has("ssl is not enabled") || has("no encryption") || has("requires encryption") || has("ssl off") {
+        return "The database and this job do not agree about encryption. Change the Encryption choice and try again.";
+    }
     "The database did not accept the connection."
 }
 
@@ -343,10 +379,7 @@ pub fn test_connection(body: &Value) -> R<Value> {
     let client = s(&checked, "path");
     let mut password = s(body, "password");
     let job_dir = if truthy(get(body, "job_id")) { Some(job_paths(&pystr(get(body, "job_id")))?.dir) } else { None };
-    let saved = match (&job_dir, engine) {
-        (Some(d), e) if e != "pg" => Some(db_secret_file(e, d)),
-        _ => None,
-    };
+    let saved = job_dir.as_ref().map(|d| db_secret_file(engine, d));
     let mut env: Vec<(String, String)> = Vec::new();
     let mut tmp: Option<PathBuf> = None;
     let cmd: Vec<String>;
@@ -355,6 +388,12 @@ pub fn test_connection(body: &Value) -> R<Value> {
         env.push(("PGCONNECT_TIMEOUT".into(), "8".into()));
         if !password.is_empty() {
             env.push(("PGPASSWORD".into(), password.clone()));
+        } else if let Some(f) = saved.as_ref().filter(|f| f.exists()) {
+            // The job's own saved password. Without one, psql looks in the computer-wide file as before.
+            env.push(("PGPASSFILE".into(), path_text(f)));
+        }
+        if !s(&cfg, "ssl").is_empty() {
+            env.push(("PGSSLMODE".into(), s(&cfg, "ssl")));
         }
         cmd = vec![client, "-h".into(), host, "-p".into(), port, "-U".into(), user, "-d".into(), db,
                    "-w".into(), "-A".into(), "-t".into(), "-c".into(), "select 1".into()];

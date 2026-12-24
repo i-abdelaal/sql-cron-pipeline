@@ -46,7 +46,8 @@ scheduler starts them at the set time: that is the *cron job*.
 
 **Setting up**
 - Seven short steps, one question each
-- Paste a database address and every box fills in
+- Paste a connection string and every box fills in, or type the details yourself
+- Every job has its own connection and its own saved password
 - "Test the connection" before anything is saved
 - Any number of SQL files, in the order you want
 - A warning when two jobs would run at the same time

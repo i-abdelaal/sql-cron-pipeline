@@ -27,6 +27,8 @@ pub struct ScriptPaths {
     pub passfile: String,
     pub driver: String,
     pub dbsecret: String,
+    /// PostgreSQL only: the job's own password file. Empty when the job has none of its own.
+    pub pgpass: String,
 }
 
 /// Removes the long how-to text at the top of the template.
@@ -190,6 +192,17 @@ pub fn build_script(cfg: &Value, target: &str, paths: &ScriptPaths, file_names: 
         ("MAIL_TO", if when != "off" { s(mail, "to") } else { String::new() }),
         ("MAIL_WHEN", if when == "always" { "always".into() } else { "fail".into() }),
     ];
+    // PostgreSQL reads these two settings by itself. They are only written when the job uses them,
+    // so a job without them gets the same script as before.
+    let mut pg_env: Vec<(&str, String)> = Vec::new();
+    if engine == "pg" {
+        if !paths.pgpass.is_empty() {
+            pg_env.push(("PGPASSFILE", paths.pgpass.clone()));
+        }
+        if !s(cfg, "ssl").is_empty() {
+            pg_env.push(("PGSSLMODE", s(cfg, "ssl")));
+        }
+    }
     if target == "windows" {
         let ssl = get(mail, "ssl").as_bool().unwrap_or(true);
         values.extend(vec![
@@ -204,6 +217,7 @@ pub fn build_script(cfg: &Value, target: &str, paths: &ScriptPaths, file_names: 
         let mut all: Vec<(&str, String)> = values.clone();
         all.push(("driver", paths.driver.clone()));
         all.push(("dbsecret", paths.dbsecret.clone()));
+        all.extend(pg_env.iter().cloned());
         for (k, v) in &all {
             if has_win_bad(v) || has_control(v) {
                 return uerr(format!("The value for {} contains a character that cannot be used on Windows: {}", k, v));
@@ -218,7 +232,12 @@ pub fn build_script(cfg: &Value, target: &str, paths: &ScriptPaths, file_names: 
                     k
                 ));
             }
-            let line = format!("set \"{}={}\"", k, v);
+            let mut line = format!("set \"{}={}\"", k, v);
+            if *k == "DB_NAME" {
+                for (name, value) in &pg_env {
+                    line.push_str(&format!("\nset \"{}={}\"", name, value));
+                }
+            }
             text = pattern.replacen(&text, 1, NoExpand(&line)).into_owned();
         }
         if engine != "pg" {
@@ -248,7 +267,15 @@ pub fn build_script(cfg: &Value, target: &str, paths: &ScriptPaths, file_names: 
                 k
             ));
         }
-        let line = format!("{}={}", k, shquote(v));
+        let mut line = format!("{}={}", k, shquote(v));
+        if *k == "DB_NAME" {
+            for (name, value) in &pg_env {
+                if value.contains('\n') {
+                    return uerr(format!("The value for {} contains a line break.", name));
+                }
+                line.push_str(&format!("\nexport {}={}", name, shquote(value)));
+            }
+        }
         text = pattern.replacen(&text, 1, NoExpand(&line)).into_owned();
     }
     if engine != "pg" {
@@ -505,7 +532,9 @@ pub fn export_package(body: &Value) -> R<(Vec<u8>, String)> {
         log: format!("{}{}pipeline.log", folder, sep),
         passfile: format!("{}{}mailpass.txt", folder, sep),
         driver: format!("{}{}driver.sql", folder, sep),
-        dbsecret: format!("{}{}{}", folder, sep, if engine == "mysql" { "db.cnf" } else { "dbpass.txt" }),
+        dbsecret: format!("{}{}{}", folder, sep, crate::clients::db_secret_name(engine)),
+        // On the other computer the password is saved by hand, in PostgreSQL's usual place.
+        pgpass: String::new(),
     };
     let names: Vec<String> = files.iter().map(|(n, _)| n.clone()).collect();
     let script = build_script(&cfg, target, &paths, &names)?;
