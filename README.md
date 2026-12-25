@@ -152,12 +152,18 @@ for you, and you can read that one too, in the `.sql_pipeline` folder.
 
 ## Updates
 
-Version 1.0.0 does not look for updates. To get a newer version, download it
-again from this page. Your jobs are kept.
+From version 1.1.0 the program updates itself. It looks for a newer version in
+the background, downloads it, and checks that it really comes from this project.
+Then a **Restart to update** button appears in the top bar. Nothing changes until
+you press it, and your jobs are kept.
 
-The program can update itself, with a **Restart to update** button, and a later
-version will switch that on. It will send nothing about you, your jobs or your
-database, and `--no-update` will switch it off.
+- It sends nothing about you, your jobs or your database.
+- If the program sits in a folder it may not write to, the button says
+  **Update available** and tells you where to download it instead.
+- Start it with `--no-update` to switch this off.
+
+Version 1.0.0 does not look for updates. Download the newest version once from
+this page and put it in place of the old file. Your jobs are kept.
 
 ## Status
 
