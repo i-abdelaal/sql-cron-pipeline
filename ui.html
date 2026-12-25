@@ -11,6 +11,7 @@
   --ink: #14213D;
   --muted: #55647B;
   --line: #D3DCE8;
+  --field: #B4C0D2;
   --accent: #1746D1;
   --accent-ink: #FFFFFF;
   --accent-soft: #E8EEFC;
@@ -94,7 +95,7 @@ main { max-width: 1040px; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
 
 /* On and off switch */
 .switch { display: inline-flex; align-items: center; gap: .55rem; border: 0; background: transparent; cursor: pointer; padding: .2rem; font-weight: 600; font-size: .92rem; color: var(--muted); }
-.switch .knob { width: 2.9rem; height: 1.6rem; border-radius: 999px; background: #B4C0D2; position: relative; flex: none; }
+.switch .knob { width: 2.9rem; height: 1.6rem; border-radius: 999px; background: var(--field); position: relative; flex: none; }
 .switch .knob::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: calc(1.6rem - 6px); height: calc(1.6rem - 6px); border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(20, 33, 61, .35); }
 .switch[aria-checked=true] { color: var(--ok); }
 .switch[aria-checked=true] .knob { background: var(--ok); }
@@ -138,7 +139,7 @@ main { max-width: 1040px; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
 .rail li { margin: 0; }
 .rail button { width: 100%; text-align: start; display: flex; gap: .7rem; align-items: center; padding: .4rem .5rem; border: 0; background: transparent; border-radius: 8px; cursor: pointer; color: var(--muted); }
 .rail button[disabled] { cursor: default; }
-.rail .num { width: 1.7rem; height: 1.7rem; flex: none; border-radius: 50%; border: 1.5px solid #B4C0D2; display: grid; place-items: center; font-size: .85rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.rail .num { width: 1.7rem; height: 1.7rem; flex: none; border-radius: 50%; border: 1.5px solid var(--field); display: grid; place-items: center; font-size: .85rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .rail .now { color: var(--ink); font-weight: 650; background: var(--surface); }
 .rail .now .num { background: var(--accent); border-color: var(--accent); color: #fff; }
 .rail .done .num { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
@@ -159,7 +160,7 @@ label.f { display: block; }
 label.f > span { display: block; font-weight: 600; margin-bottom: .3rem; }
 label.f > small, .hint { display: block; color: var(--muted); font-size: .86rem; line-height: 1.4; margin-top: .3rem; max-width: var(--measure); }
 input[type=text], input[type=password], input[type=time], input[type=number], select {
-  width: 100%; padding: .5rem .7rem; border: 1.5px solid #B4C0D2; border-radius: 8px; background: #fff; }
+  width: 100%; padding: .5rem .7rem; border: 1.5px solid var(--field); border-radius: 8px; background: #fff; }
 label.f > span.pw { display: flex; gap: .5rem; margin: 0; font-weight: inherit; }
 .pw input { flex: 1; min-width: 0; }
 .pw .btn { flex: none; min-width: 4.5rem; }
@@ -174,7 +175,7 @@ input.err { border-color: var(--bad); }
 .msg details { margin-top: .5rem; font-size: .85rem; }
 .msg pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: .8rem; margin: .4rem 0 0; }
 .choices { display: grid; gap: .6rem; margin-top: 1.25rem; max-width: var(--measure); }
-.choice { display: flex; gap: .7rem; align-items: flex-start; text-align: start; width: 100%; padding: .75rem .9rem; border: 1.5px solid #B4C0D2; border-radius: var(--radius); background: #fff; cursor: pointer; }
+.choice { display: flex; gap: .7rem; align-items: flex-start; text-align: start; width: 100%; padding: .75rem .9rem; border: 1.5px solid var(--field); border-radius: var(--radius); background: #fff; cursor: pointer; }
 .choice .tag { margin-top: .4rem; font-size: .78rem; }
 .choice:hover { border-color: #7E91AF; }
 .choice.on { border-color: var(--accent); background: var(--accent-soft); }
@@ -191,7 +192,7 @@ input.err { border-color: var(--bad); }
 .pane h2.subhead + .lead { margin-top: .35rem; }
 .pane h2.subhead ~ .choices { margin-top: 1rem; }
 .days { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
-.day { min-width: 3.4rem; padding: .4rem .6rem; border: 1.5px solid #B4C0D2; border-radius: 8px; background: #fff; cursor: pointer; font-weight: 600; }
+.day { min-width: 3.4rem; padding: .4rem .6rem; border: 1.5px solid var(--field); border-radius: 8px; background: #fff; cursor: pointer; font-weight: 600; }
 .day.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .timepick { display: flex; align-items: center; gap: .5rem; margin-top: .4rem; }
 .timepick select { width: auto; font-size: 1.5rem; font-weight: 650; padding: .25rem .5rem; font-variant-numeric: tabular-nums; }
@@ -330,6 +331,66 @@ details.more p { margin-top: .4rem; }
 [dir=rtl] .timepick { direction: ltr; justify-content: flex-end; }
 [dir=rtl] .choice span.d, [dir=rtl] .review dd, [dir=rtl] .hint { unicode-bidi: plaintext; }
 #toast button { border: 1px solid rgba(255,255,255,.6); background: transparent; color: #fff; border-radius: 6px; padding: .2rem .7rem; cursor: pointer; font: inherit; flex: none; }
+#toast button:hover { background: rgba(255,255,255,.16); }
+#toast { box-shadow: 0 6px 20px rgba(20, 33, 61, .28); width: max-content; }
+/* In setup the buttons sit along the bottom edge, so a message appears above them and never covers them. */
+body.in-setup #toast { bottom: 8.75rem; }
+
+/* What every control does when it is pointed at, pressed, or switched off */
+.btn:hover { background: #F6F9FC; }
+.btn:active { background: #E9EEF5; }
+.btn.primary:active { background: #0B2C92; }
+.btn.quiet:hover, .btn.quiet:active { background: transparent; }
+.btn.danger:hover { border-color: #E3A99F; background: #FFF9F7; }
+.btn.quiet.danger:hover { border-color: transparent; background: transparent; }
+.btn[disabled], .btn[disabled]:hover { background: var(--surface); border-color: var(--line); }
+.btn.primary[disabled], .btn.primary[disabled]:hover { background: var(--accent); border-color: var(--accent); }
+input[type=text]:hover, input[type=password]:hover, select:hover { border-color: #7E91AF; }
+input:focus, select:focus, input.err:focus { border-color: var(--accent); }
+.top :focus-visible { outline-color: #fff; }
+.rail button:not([disabled]):not(.now):hover { background: #E7ECF3; }
+.runs button:hover { background: #F6F9FC; }
+.runs button.on:hover { background: var(--accent-soft); }
+.switch:hover .knob { box-shadow: 0 0 0 3px rgba(20, 33, 61, .1); }
+.day:hover { border-color: #7E91AF; }
+.day.on:hover { border-color: var(--accent); }
+
+/* A problem with one box is written under that box, where the eye already is. */
+label.f > small.ferr { color: var(--bad); font-weight: 600; font-size: .9rem; }
+input.err, input.err:hover { border-color: var(--bad); background: #FFFBFA; }
+input, select { scroll-margin-block: 6.5rem; }
+/* The connection string is a shortcut for the boxes under it, so it is set apart from them. */
+.quick { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1rem 1rem; }
+.quick .pw .btn { background: var(--surface); }
+.note { display: block; margin-top: .6rem; padding: .5rem .75rem; border-radius: 8px; font-size: .92rem; line-height: 1.4; }
+.note.ok { background: var(--ok-soft); color: #0E5234; }
+.note.bad { background: var(--bad-soft); color: #7A1D0F; }
+.note.hold { background: var(--hold-soft); color: #5B3B00; }
+.testrow { display: flex; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; }
+.testrow .hint { margin: 0; flex: 1; min-width: 12rem; }
+@media (max-width: 800px) {
+  body.in-setup #toast { bottom: 9.5rem; }
+  .rail ol { gap: 0; }
+  .rail button { padding: .3rem .22rem; gap: .45rem; width: auto; }
+  .rail .now { padding-inline-end: .6rem; }
+}
+@media (max-width: 560px) {
+  .quick .pw { flex-wrap: wrap; }
+  .quick .pw input { flex-basis: 100%; }
+  .quick .pw .btn { flex: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  input, select, .rail button, .runs button { transition: background-color .12s, border-color .12s; }
+  .switch .knob, .switch .knob::after { transition: background-color .15s, inset-inline-start .15s cubic-bezier(.22, 1, .36, 1), box-shadow .15s; }
+  #toast { animation: rise .22s cubic-bezier(.22, 1, .36, 1); }
+  .veil { animation: fade .15s ease-out; }
+  .dialog { animation: pop .2s cubic-bezier(.22, 1, .36, 1); }
+  .note, label.f > small.ferr { animation: fade .18s ease-out; }
+}
+@keyframes rise { from { opacity: 0; transform: translate(-50%, .6rem); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translateY(.5rem) scale(.98); } }
+.dialog { box-shadow: 0 18px 50px rgba(20, 33, 61, .35); }
 </style>
 </head>
 <body>
@@ -553,6 +614,9 @@ const ARABIC = (() => {
     "Back": "رجوع",
     "Stop for now": "توقف الآن وأكمل لاحقاً",
     "Working…": "جارٍ العمل…",
+    "Testing…": "جارٍ الاختبار…",
+    "Sending…": "جارٍ الإرسال…",
+    "Checking…": "جارٍ التحقق…",
     "Next": "التالي",
     "Good to know": "معلومة مفيدة",
 
@@ -1082,7 +1146,8 @@ function firstLang() {
 
 function toast(text, bad) {
   const t = $("#toast");
-  t.textContent = text; t.className = bad ? "bad" : ""; t.hidden = false;
+  t.hidden = true; void t.offsetWidth;   // shown afresh, so a second message is noticed too
+  t.textContent = text; t.className = bad ? "bad" : ""; t.setAttribute("role", bad ? "alert" : "status"); t.hidden = false;
   clearTimeout(toast.t);
   if (bad) {
     // A problem stays on screen until it is closed, so it cannot be missed.
@@ -1445,10 +1510,11 @@ function renderSetup() {
       ${i === w.step ? 'aria-current="step"' : ""}><span class="num">${i + 1}</span><span class="t">${esc(t)}</span></button></li>`;
   });
   rail += `</ol></nav>`;
+  if (w.msg) w.msg.inline = false;
   const body = [stepComputer, stepEngine, stepDatabase, stepSchedule, stepEmail, stepFiles, stepReview][w.step]();
   const finishLabel = !local() ? "Download package" : (w.mode === "edit" ? "Save changes" : "Create job");
   let msg = "";
-  if (w.msg) {
+  if (w.msg && !w.msg.inline) {
     msg = `<div class="msg ${w.msg.kind}" role="alert">${esc(w.msg.text)}` +
       (w.msg.detail ? `<details><summary>Technical details</summary><pre>${esc(w.msg.detail)}</pre></details>` : "") +
       (w.msg.skip ? `<div style="margin-top:.6rem"><button class="btn" data-act="skipconn">Continue without a working test</button></div>` : "") + `</div>`;
@@ -1464,12 +1530,15 @@ function renderSetup() {
 function input(label, bind, opts) {
   opts = opts || {};
   const v = bind.split(".").reduce((o, k) => o[k], W);
+  const bad = W.msg && W.msg.kind === "bad" && W.msg.bind === bind && !W.msg.detail && !W.msg.skip;
+  if (bad) W.msg.inline = true;
   const box = `<input type="${opts.type || "text"}" data-bind="${bind}" value="${esc(v)}" ${opts.ph ? `placeholder="${esc(opts.ph)}"` : ""}
-      autocomplete="${opts.type === "password" ? "new-password" : "off"}" spellcheck="false" ${bind === "name" ? 'dir="auto"' : ""} ${opts.cls ? `class="${opts.cls}"` : ""}>`;
+      autocomplete="${opts.type === "password" ? "new-password" : "off"}" spellcheck="false" ${bind === "name" ? 'dir="auto"' : ""}
+      ${bad ? 'class="err" aria-invalid="true"' : (opts.cls ? `class="${opts.cls}"` : "")}>`;
   // A password can be shown while it is typed, so a typing mistake is seen before it is saved.
   return `<label class="f"><span>${esc(label)}</span>
     ${opts.type === "password" ? `<span class="pw">${box}<button type="button" class="btn" data-act="showpw" aria-pressed="false">Show</button></span>` : box}
-    ${opts.hint ? `<small>${opts.hint}</small>` : ""}</label>`;
+    ${bad ? `<small class="ferr" role="alert">${esc(W.msg.text)}</small>` : ""}${opts.hint ? `<small>${opts.hint}</small>` : ""}</label>`;
 }
 const more = (html) => `<details class="more"><summary>Good to know</summary><p>${html}</p></details>`;
 function choice(act, value, on, title, desc, badge) {
@@ -1526,7 +1595,7 @@ function stepEngine() {
   }
   html += `<div class="fields">${input(found.length ? "Or type a different location" : "Location of " + eng.tool, "client",
       { ph: sys.os === "windows" ? eng.default_win : eng.default_unix })}
-    <div><button class="btn" data-act="checkclient">Check this location</button>
+    <div><button class="btn" data-act="checkclient" ${w.busy ? "disabled" : ""}>${w.busy === "client" ? "Checking…" : "Check this location"}</button>
     <button class="btn quiet" data-act="lookagain">Look again</button></div></div>`;
   if (w.clientInfo) html += `<div class="msg ok">This works. It is ${esc(w.clientInfo.version)}.</div>`;
   return html;
@@ -1536,13 +1605,18 @@ function stepDatabase() {
   const w = W, eng = engineInfo(), ms = w.engine === "mssql", winAuth = ms && w.target === "windows" && w.auth === "windows";
   const example = { pg: "postgresql://user:password@host:5432/database", mysql: "mysql://user:password@host:3306/database",
     mssql: "Server=host,1433;Database=name;User Id=user;Password=password" }[w.engine];
+  // What happened to a pasted connection string is said right under its box.
+  const strNote = w.msg && w.msg.bind === "connstr" ? w.msg : null;
+  if (strNote) strNote.inline = true;
   let html = `<h1>Connect to the ${esc(eng.label)} database</h1>
     <p class="lead">This job gets its own connection. Use the same details you use in any other database tool: paste a connection string, or fill in the boxes yourself.</p>
     <div class="fields">
-      <label class="f connstr"><span>Connection string (optional)</span>
-        <span class="pw"><input type="text" id="connstr" data-raw value="${esc(connDraft)}" placeholder="${esc(example)}" autocomplete="off" spellcheck="false" dir="ltr">
+      <div class="quick"><label class="f connstr"><span>Connection string (optional)</span>
+        <span class="pw"><input type="text" id="connstr" data-raw value="${esc(connDraft)}" placeholder="${esc(example)}" autocomplete="off" spellcheck="false" dir="ltr"
+            ${strNote && strNote.kind === "bad" ? 'class="err" aria-invalid="true"' : ""}>
           <button type="button" class="btn" data-act="fillconn">Fill in the boxes</button></span>
         <small>Paste it here and the boxes below fill in by themselves. It is only used to fill them in, and is not kept.</small></label>
+        ${strNote ? `<div class="note ${strNote.kind}" role="${strNote.kind === "ok" ? "status" : "alert"}">${esc(strNote.text)}</div>` : ""}</div>
       <div class="two">${input(ms ? "Server" : "Database computer", "host", { hint: ms
           ? "The server name you type in SQL Server Management Studio. Use localhost if SQL Server is on the same computer as the job. For a named instance, write it like DBSERVER\\SQLEXPRESS."
           : "Use localhost if the database is on the same computer as the job." })}
@@ -1568,7 +1642,7 @@ function stepDatabase() {
       `<option value="${v}" ${(w.ssl || "") === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
       <small>Often called SSL mode. Keep Automatic unless whoever runs the database asks for something else.</small></label>`;
   }
-  if (local()) html += `<div><button class="btn" data-act="testconn">Test the connection</button></div>`;
+  if (local()) html += `<div><button class="btn" data-act="testconn" ${w.busy ? "disabled" : ""}>${w.busy === "conn" ? "Testing…" : "Test the connection"}</button></div>`;
   html += `</div>`;
   if (!local() && !winAuth) html += `<div class="msg info">The password is not put in the package. The instructions explain how to save it on the other computer.</div>`;
   if (w.conn && !w.msg) html += `<div class="msg ${w.conn.ok ? "ok" : "bad"}">${esc(w.conn.message)}</div>`;
@@ -1639,7 +1713,7 @@ function stepEmail() {
   } else if (!win) {
     html += `<span class="hint">The job uses that computer's own "mail" command, so nothing else is needed here.</span>`;
   }
-  if (local() && (!win || m.preset)) html += `<div><button class="btn" data-act="testmail">Send a test email</button>
+  if (local() && (!win || m.preset)) html += `<div class="testrow"><button class="btn" data-act="testmail" ${w.busy ? "disabled" : ""}>${w.busy === "mail" ? "Sending…" : "Send a test email"}</button>
     <span class="hint">Pressing Next also sends one, to make sure these details work.</span></div>`;
   html += `</div>`;
   if (w.mailTest && !w.msg) html += `<div class="msg ${w.mailTest.ok ? "ok" : "bad"}">${esc(w.mailTest.message)}` +
@@ -1792,6 +1866,7 @@ function render() {
   else if (view === "done") app.innerHTML = renderDone();
   else if (view === "log") app.innerHTML = renderLog();
   $("#homeBtn").hidden = view === "home";
+  document.body.classList.toggle("in-setup", view === "setup");
   $("#where").textContent = S.system ? "on " + (S.system.computer || "this computer") : "";
   paintUpdate();
   // In the program's own window, closing the window closes the program, so the button is not needed.
@@ -1875,12 +1950,21 @@ function showGone() {
   window.scrollTo(0, 0);
   try { window.close(); } catch (e) { /* browsers only allow this for tabs a script opened */ }
 }
+let dialogFrom = null;
+function closeDialog() {
+  if (!$("#modal").innerHTML) return;
+  $("#modal").innerHTML = "";
+  if (dialogFrom && document.contains(dialogFrom)) dialogFrom.focus();
+  dialogFrom = null;
+}
 function dialog(title, text, okLabel, onOk, danger) {
+  dialogFrom = document.activeElement;
   $("#modal").innerHTML = `<div class="veil"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgT">
     <h2 id="dlgT">${esc(title)}</h2><p>${esc(text)}</p>
     <div class="foot"><button class="btn" data-act="closedialog">Cancel</button>
     <button class="btn ${danger ? "danger" : "primary"}" id="dlgOk">${esc(okLabel)}</button></div></div></div>`;
-  $("#dlgOk").onclick = () => { $("#modal").innerHTML = ""; onOk(); };
+  $("#dlgOk").onclick = () => { closeDialog(); onOk(); };
+  $("#modal .veil").onmousedown = (e) => { if (e.target === e.currentTarget) closeDialog(); };
   $("#dlgOk").focus();
 }
 async function loadLog(id, quiet) {
@@ -1928,8 +2012,8 @@ function checkStep(i) {
   return null;
 }
 function fail(text, bind, extra) {
-  W.msg = Object.assign({ kind: "bad", text }, extra || {}); W.busy = false; render();
-  if (bind) { const el = document.querySelector(`[data-bind="${bind}"]`); if (el) { el.classList.add("err"); el.focus(); } }
+  W.msg = Object.assign({ kind: "bad", text, bind: bind || null }, extra || {}); W.busy = false; render();
+  if (bind) { const el = bind === "connstr" ? $("#connstr") : document.querySelector(`[data-bind="${bind}"]`); if (el) { el.classList.add("err"); el.focus(); } }
 }
 function payload() {
   const w = W;
@@ -1940,12 +2024,12 @@ function payload() {
     files: w.files.map((f) => (f.existing ? { existing: f.existing } : { name: f.name, data: f.data })) };
 }
 async function doCheckClient() {
-  W.msg = null; W.busy = true; render();
+  W.msg = null; W.busy = "client"; render();
   try { W.clientInfo = await api("POST", "check-client", { engine: W.engine, path: W.client }); W.client = W.clientInfo.path; W.busy = false; render(); return true; }
   catch (e) { W.clientInfo = null; W.showClient = true; fail(e.message, "client"); return false; }
 }
 async function doTestConn() {
-  W.msg = null; W.busy = true; render();
+  W.msg = null; W.busy = "conn"; render();
   try { W.conn = await api("POST", "test-connection", payload()); }
   catch (e) { W.conn = { ok: false, message: e.message }; }
   W.busy = false;
@@ -1953,7 +2037,7 @@ async function doTestConn() {
   render(); return W.conn.ok;
 }
 async function doTestMail() {
-  W.msg = null; W.busy = true; render();
+  W.msg = null; W.busy = "mail"; render();
   try { W.mailTest = await api("POST", "test-email", payload()); } catch (e) { W.mailTest = { ok: false, message: e.message }; }
   W.busy = false;
   if (!W.mailTest.ok) W.msg = { kind: "bad", text: W.mailTest.message + " Until this works, no email reports will arrive.", detail: W.mailTest.detail, skip: true };
@@ -2111,9 +2195,9 @@ const ACT = {
   lookagain: async () => { await refresh(); if (!W.client) W.client = engineInfo().found[0] || ""; render(); },
   fillconn: () => {
     const box = $("#connstr"), text = box ? box.value : connDraft;
-    if (!text.trim()) return fail("Paste or type the connection string first, then press Fill in the boxes.", null);
+    if (!text.trim()) return fail("Paste or type the connection string first, then press Fill in the boxes.", "connstr");
     const c = parseConn(text);
-    if (!c) return fail("That does not look like a connection string. Fill in the boxes below instead: the server, the database name, the user name and the password.", null);
+    if (!c) return fail("That does not look like a connection string. Fill in the boxes below instead: the server, the database name, the user name and the password.", "connstr");
     applyConn(c);
   },
   testconn: () => { const bad = checkStep(2); if (bad) return fail(bad[0], bad[1]); doTestConn(); },
@@ -2139,7 +2223,7 @@ const ACT = {
     "Delete the job", () => jobAction(d.id, "delete", "Deleted."), true),
   askclear: (d) => dialog("Clear the log?", "This deletes the record of every past run of this job. The job itself is not changed.",
     "Clear the log", async () => { try { await api("POST", "jobs/" + encodeURIComponent(d.id) + "/clear-log"); await loadLog(d.id); toast("Log cleared."); } catch (e) { toast(e.message, true); } }, true),
-  closedialog: () => { $("#modal").innerHTML = ""; },
+  closedialog: closeDialog,
   lang: () => {
     const suggested = W && W.mode === "new" && !W.nameTouched;
     setLang(LANG === "ar" ? "en" : "ar", true);
@@ -2166,7 +2250,7 @@ document.addEventListener("click", (e) => {
   if (fn) fn(t.dataset, t);
 });
 document.addEventListener("input", (e) => {
-  if (e.target.id === "connstr") { connDraft = e.target.value; return; }
+  if (e.target.id === "connstr") { connDraft = e.target.value; clearFieldMsg(e.target, "connstr"); return; }
   const b = e.target.dataset && e.target.dataset.bind;
   if (!b || !W) return;
   const parts = b.split("."); let o = W;
@@ -2174,12 +2258,20 @@ document.addEventListener("input", (e) => {
   o[parts[0]] = e.target.value;
   if (b === "name") W.nameTouched = true;
   saveDraftSoon();
-  e.target.classList.remove("err");
+  clearFieldMsg(e.target, b);
   if (b === "client") W.clientInfo = null;
   if (["host", "port", "db", "user", "password"].includes(b)) { W.conn = null; W.connSkip = false; }
   if (b.startsWith("mail.")) { W.mailTest = null; W.mailSkip = false; }
   if (b === "mail.from" && W.mail.preset && W.mail.preset !== "other") W.mail.user = W.mail.from;
 });
+// The message about a box goes away as soon as that box is typed in, without redrawing the screen under the keyboard.
+function clearFieldMsg(el, bind) {
+  el.classList.remove("err"); el.removeAttribute("aria-invalid");
+  if (!W || !W.msg || W.msg.bind !== bind || W.msg.kind !== "bad") return;
+  W.msg = null;
+  const near = el.closest(".quick") || el.closest("label.f");
+  if (near) near.querySelectorAll(".ferr, .note").forEach((x) => x.remove());
+}
 // A database address copied from somewhere else ("postgres://user@host:5432/sales", or "Server=...;Database=...")
 // is split into the boxes, so nobody has to pick it apart by hand.
 // Understands the forms people copy from other tools: an address (postgresql://, mysql://, sqlserver://, with or
@@ -2290,11 +2382,11 @@ function applyConn(c) {
   W.password = c.password && local() ? c.password : "";
   if (W.engine === "pg" && c.ssl != null) W.ssl = c.ssl;
   connDraft = "";
-  W.conn = null; W.connSkip = false; W.msg = null; render(); saveDraftSoon();
   const needsPw = local() && !(W.engine === "mssql" && W.auth === "windows") && !W.password && !W.hasPw;
-  if (warn) toast(warn, true);
-  else toast(needsPw ? "Filled in from the connection string. It had no password, so type the password, then test the connection."
-    : "Filled in from the connection string. Check each box, then test the connection.");
+  W.conn = null; W.connSkip = false;
+  W.msg = { bind: "connstr", kind: warn ? "hold" : "ok", text: warn || (needsPw ? "Filled in from the connection string. It had no password, so type the password, then test the connection."
+    : "Filled in from the connection string. Check each box, then test the connection.") };
+  render(); saveDraftSoon();
   const focus = document.querySelector(needsPw ? '[data-bind="password"]' : '[data-act="testconn"]'); if (focus) focus.focus();
 }
 document.addEventListener("paste", (e) => {
@@ -2347,7 +2439,14 @@ document.addEventListener("change", (e) => {
   }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && $("#modal").innerHTML) $("#modal").innerHTML = "";
+  if ($("#modal").innerHTML) {
+    if (e.key === "Escape") closeDialog();
+    if (e.key === "Tab") {
+      const b = Array.from($("#modal").querySelectorAll("button")), i = b.indexOf(document.activeElement);
+      e.preventDefault(); b[(i + (e.shiftKey ? -1 : 1) + b.length) % b.length].focus();
+    }
+    return;
+  }
   if (e.key === "Enter" && view === "setup" && e.target.id === "connstr") { e.preventDefault(); if (e.target.value.trim()) ACT.fillconn(); return; }
   if (e.key === "Enter" && view === "setup" && e.target.tagName === "INPUT" && e.target.type !== "file") { e.preventDefault(); (W.step === 6 ? finish : next)(); }
 });
