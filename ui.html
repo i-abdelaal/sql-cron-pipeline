@@ -363,6 +363,9 @@ input, select { scroll-margin-block: 6.5rem; }
 .quick { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: .9rem 1rem 1rem; }
 .quick .pw .btn { background: var(--surface); }
 .note { display: block; margin-top: .6rem; padding: .5rem .75rem; border-radius: 8px; font-size: .92rem; line-height: 1.4; }
+.note { scroll-margin-block: 6.5rem; }
+/* In a narrow box, such as Port, the message takes the place of the hint, which says the same thing. */
+.two > label.f:last-child > small.ferr + small { display: none; }
 .note.ok { background: var(--ok-soft); color: #0E5234; }
 .note.bad { background: var(--bad-soft); color: #7A1D0F; }
 .note.hold { background: var(--hold-soft); color: #5B3B00; }
@@ -1857,10 +1860,16 @@ function focusKey(el) {
   if (d.act) return "act:" + [d.act, d.value, d.id, d.i, d.step].join("|");
   return null;
 }
+// The button that started a check is switched off while the check runs, which takes the keyboard away from it.
+// It is remembered here, and gets the keyboard back when the check ends.
+let heldFocus = null;
 function render() {
   if (stopped) return;
   const app = $("#app");
-  const keep = focusKey(document.activeElement);
+  let keep = focusKey(document.activeElement);
+  const busy = view === "setup" && W && W.busy;
+  if (busy) heldFocus = keep || heldFocus;
+  else { if (!keep && document.activeElement === document.body) keep = heldFocus; heldFocus = null; }
   if (view === "home") { lastHome = renderHome(); app.innerHTML = lastHome; }
   else if (view === "setup") { app.innerHTML = renderSetup(); saveDraft(); }
   else if (view === "done") app.innerHTML = renderDone();
@@ -1874,7 +1883,7 @@ function render() {
   if (keep) { const el = Array.from(app.querySelectorAll("[data-bind],[data-act],[data-act-change]")).find((x) => focusKey(x) === keep); if (el) el.focus({ preventScroll: true }); }
   if (view === "setup" && W.step === 5) wireDrop();
   // A problem is brought into view, so it is not hidden below the edge of the window.
-  if (view === "setup" && W.msg && W.msg.kind === "bad") { const m = app.querySelector(".pane > .msg"); if (m) m.scrollIntoView({ block: "nearest" }); }
+  if (view === "setup" && W.msg && W.msg.kind !== "ok" && W.msg.kind !== "info") { const m = app.querySelector(".pane > .msg, .quick .note"); if (m) m.scrollIntoView({ block: "nearest" }); }
 }
 function go(v) { view = v; render(); window.scrollTo(0, 0); schedulePoll(); }
 
@@ -2387,7 +2396,8 @@ function applyConn(c) {
   W.msg = { bind: "connstr", kind: warn ? "hold" : "ok", text: warn || (needsPw ? "Filled in from the connection string. It had no password, so type the password, then test the connection."
     : "Filled in from the connection string. Check each box, then test the connection.") };
   render(); saveDraftSoon();
-  const focus = document.querySelector(needsPw ? '[data-bind="password"]' : '[data-act="testconn"]'); if (focus) focus.focus();
+  // After a warning the keyboard stays by the warning. Otherwise it moves to what comes next.
+  const focus = warn ? $("#connstr") : document.querySelector(needsPw ? '[data-bind="password"]' : '[data-act="testconn"]'); if (focus) focus.focus();
 }
 document.addEventListener("paste", (e) => {
   const inBox = e.target.id === "connstr", inHost = e.target.dataset && e.target.dataset.bind === "host";
