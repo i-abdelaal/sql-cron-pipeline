@@ -70,6 +70,17 @@ scheduler starts them at the set time: that is the *cron job*.
 
 ![Step 4 of 7: choosing the time and the days](assets/schedule.png)
 
+### Connecting, from a connection string
+
+Paste the connection string you already use and the boxes fill in.
+
+![Step 3 of 7: the PostgreSQL boxes filled in from a pasted connection string](assets/connection.png)
+
+A SQL Server string switches the job to SQL Server. `Integrated Security`
+selects the Windows sign-in.
+
+![Step 3 of 7: the SQL Server boxes filled in, with the Windows sign-in selected](assets/connection-sql-server.png)
+
 ### In Arabic
 
 ![The job list in Arabic, right to left](assets/home-arabic.png)
