@@ -94,12 +94,14 @@ fn ids_of(jobs: &[Value]) -> Vec<String> {
 fn local_script_paths(job_id: &str, engine: &str) -> R<ScriptPaths> {
     let p = job_paths(job_id)?;
     let text = |x: &Path| if this_os() == "windows" { path_text(x) } else { posix_text(x) };
+    let secret = db_secret_file(engine, &p.dir);
     Ok(ScriptPaths {
         sql: text(&p.sql),
         log: text(&p.log),
         passfile: text(&p.passfile),
         driver: text(&p.dir.join("driver.sql")),
-        dbsecret: text(&db_secret_file(engine, &p.dir)),
+        dbsecret: text(&secret),
+        pgpass: if engine == "pg" && secret.exists() { text(&secret) } else { String::new() },
     })
 }
 
@@ -419,36 +421,36 @@ fn apply_job(body: &Value, cfg: &Value, job: &mut Value, job_id: &str, p: &JobPa
     } else {
         std::fs::write(&driver, build_driver(engine, files, os))?;
     }
+    // The password comes first: the script below points at the job's own password file.
+    let mut password_done: Option<&str> = None;
+    let windows_auth = s(cfg, "auth") == "windows";
+    let secret = db_secret_file(engine, &p.dir);
+    for other in DB_SECRET_NAMES {
+        // A password file left over from a different kind of database, or no longer wanted.
+        let stale = p.dir.join(other);
+        if stale.exists() && (stale != secret || windows_auth) {
+            std::fs::remove_file(&stale)?;
+        }
+    }
+    if windows_auth {
+        password_done = Some("Set the job to connect with your Windows sign-in, so no password is stored.");
+    } else if truthy(get(body, "password")) {
+        save_db_password(cfg, &pystr(get(body, "password")), &p.dir)?;
+        password_done = Some("Saved the database password in the job's own folder.");
+    } else if engine == "pg" {
+        adopt_pg_password(cfg, &p.dir)?;
+    }
+    if engine == "mysql" && !secret.exists() {
+        write_private(&secret, &mysql_option_text("")?)?;
+    }
+
     let names: Vec<String> = files.iter().map(|(n, _)| n.clone()).collect();
     let script_text = build_script(cfg, os, &local_script_paths(job_id, engine)?, &names)?;
     std::fs::write(&p.script, script_text.as_bytes())?;
     set_mode(&p.script, 0o700);
     done.push("Prepared the job so this computer can run it by itself.".to_string());
-
-    let windows_auth = s(cfg, "auth") == "windows";
-    let secret = db_secret_file(engine, &p.dir);
-    for other in ["db.cnf", "dbpass.txt"] {
-        // A password file left over from a different kind of database, or no longer wanted.
-        let stale = p.dir.join(other);
-        if stale.exists() && (engine == "pg" || stale != secret || windows_auth) {
-            std::fs::remove_file(&stale)?;
-        }
-    }
-    if windows_auth {
-        done.push("Set the job to connect with your Windows sign-in, so no password is stored.".to_string());
-    } else if truthy(get(body, "password")) {
-        save_db_password(cfg, &pystr(get(body, "password")), &p.dir)?;
-        done.push(
-            if engine == "pg" {
-                "Saved the database password in this computer's PostgreSQL password file."
-            } else {
-                "Saved the database password in the job's own folder."
-            }
-            .to_string(),
-        );
-    }
-    if engine == "mysql" && !secret.exists() {
-        write_private(&secret, &mysql_option_text("")?)?;
+    if let Some(text) = password_done {
+        done.push(text.to_string());
     }
 
     let mail = get(cfg, "mail");

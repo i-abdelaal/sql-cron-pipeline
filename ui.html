@@ -434,7 +434,12 @@ const ARABIC = (() => {
     "Close": "إغلاق",
     "Show": "إظهار",
     "Hide": "إخفاء",
-    "Filled in from what you pasted. Check each box.": "تمت تعبئة الخانات مما لصقته. راجع كل خانة.",
+    "Filled in from the connection string. Check each box, then test the connection.": "تمت تعبئة الخانات من نص الاتصال. راجع كل خانة ثم اختبر الاتصال.",
+    "Filled in from the connection string. It had no password, so type the password, then test the connection.": "تمت تعبئة الخانات من نص الاتصال. لم تكن فيه كلمة مرور، فاكتب كلمة المرور ثم اختبر الاتصال.",
+    "Paste or type the connection string first, then press Fill in the boxes.": "الصق نص الاتصال أو اكتبه أولاً، ثم اضغط «املأ الخانات».",
+    "That does not look like a connection string. Fill in the boxes below instead: the server, the database name, the user name and the password.": "هذا لا يبدو نص اتصال. املأ الخانات في الأسفل بدلاً منه: الخادم واسم قاعدة البيانات واسم المستخدم وكلمة المرور.",
+    "That connection string signs in with a Windows account, which only works for a job on Windows. Type a database user name and password instead.": "نص الاتصال هذا يسجّل الدخول بحساب Windows، وهذا لا يعمل إلا لمهمة على Windows. اكتب اسم مستخدم وكلمة مرور لقاعدة البيانات بدلاً منه.",
+    "The database and this job do not agree about encryption. Change the Encryption choice and try again.": "قاعدة البيانات وهذه المهمة غير متفقتين على التشفير. غيّر اختيار «التشفير» وحاول مرة أخرى.",
     "Leave without saving?": "المغادرة دون حفظ؟",
     "The changes on this screen are not saved yet and would be lost.": "التعديلات في هذه الشاشة لم تُحفظ بعد وستضيع.",
     "Leave": "مغادرة",
@@ -580,10 +585,20 @@ const ARABIC = (() => {
     "Look again": "ابحث من جديد",
 
     // step 3
-    "These are the same details you use in any other database tool. Whoever set up the database can tell you them.": "هذه هي البيانات نفسها التي تستخدمها في أي أداة أخرى لقواعد البيانات. يستطيع من أعدّ قاعدة البيانات أن يخبرك بها.",
+    "This job gets its own connection. Use the same details you use in any other database tool: paste a connection string, or fill in the boxes yourself.": "لهذه المهمة اتصالها الخاص بها. استخدم البيانات نفسها التي تستخدمها في أي أداة أخرى لقواعد البيانات: الصق نص الاتصال، أو املأ الخانات بنفسك.",
+    "Connection string (optional)": "نص الاتصال (اختياري)",
+    "Fill in the boxes": "املأ الخانات",
+    "Paste it here and the boxes below fill in by themselves. It is only used to fill them in, and is not kept.": "الصقه هنا فتمتلئ الخانات في الأسفل تلقائياً. يُستخدم لتعبئتها فقط، ولا يُحفظ.",
+    "Encryption": "التشفير",
+    "Automatic: encrypted when the database offers it": "تلقائي: يُشفَّر الاتصال إذا كانت قاعدة البيانات تتيح ذلك",
+    "Always encrypted": "مشفَّر دائماً",
+    "Always encrypted, and the database's certificate is checked": "مشفَّر دائماً، مع التحقق من شهادة قاعدة البيانات",
+    "Always encrypted, and the certificate's issuer is checked": "مشفَّر دائماً، مع التحقق من الجهة التي أصدرت الشهادة",
+    "Never encrypted": "غير مشفَّر أبداً",
+    "Often called SSL mode. Keep Automatic unless whoever runs the database asks for something else.": "يسمّى غالباً SSL mode. أبقِه «تلقائي» ما لم يطلب المسؤول عن قاعدة البيانات غير ذلك.",
     "Server": "الخادم",
     "Database computer": "جهاز قاعدة البيانات",
-    "Use localhost if SQL Server is on the same computer as the job. For a named instance, write it like DBSERVER\\SQLEXPRESS.": "اكتب localhost إذا كان SQL Server على الجهاز نفسه الذي تعمل عليه المهمة. وللنسخة المسمّاة اكتبها هكذا: \u2068DBSERVER\\SQLEXPRESS\u2069",
+    "The server name you type in SQL Server Management Studio. Use localhost if SQL Server is on the same computer as the job. For a named instance, write it like DBSERVER\\SQLEXPRESS.": "اسم الخادم الذي تكتبه في SQL Server Management Studio. اكتب localhost إذا كان SQL Server على الجهاز نفسه الذي تعمل عليه المهمة. وللنسخة المسمّاة اكتبها هكذا: \u2068DBSERVER\\SQLEXPRESS\u2069",
     "Use localhost if the database is on the same computer as the job.": "اكتب localhost إذا كانت قاعدة البيانات على الجهاز نفسه الذي تعمل عليه المهمة.",
     "Port": "المنفذ",
     "Usually left empty.": "يُترك فارغاً عادةً.",
@@ -596,7 +611,6 @@ const ARABIC = (() => {
     "User name": "اسم المستخدم",
     "Password": "كلمة المرور",
     "Leave empty to keep the saved password": "اتركه فارغاً للإبقاء على كلمة المرور المحفوظة",
-    "Saved on this computer in PostgreSQL's own password file, so the job can connect when nobody is there. It is not shown again.": "تُحفظ على هذا الجهاز في ملف كلمات المرور الخاص بـ PostgreSQL، لتتمكن المهمة من الاتصال دون وجود أحد. ولن تُعرض مرة أخرى.",
     "Saved on this computer in the job's own folder, so the job can connect when nobody is there. It is not shown again.": "تُحفظ على هذا الجهاز في مجلد المهمة نفسها، لتتمكن المهمة من الاتصال دون وجود أحد. ولن تُعرض مرة أخرى.",
     "Test the connection": "اختبر الاتصال",
     "The password is not put in the package. The instructions explain how to save it on the other computer.": "كلمة المرور لا توضع في الحزمة. التعليمات تشرح كيف تحفظها على الجهاز الآخر.",
@@ -765,7 +779,7 @@ const ARABIC = (() => {
     "The email login name": "اسم الدخول إلى البريد",
     "The folder on the other computer": "المجلد على الجهاز الآخر",
     // ... checks on what was typed
-    "The server should be a name like localhost or DBSERVER, or DBSERVER\\SQLEXPRESS for a named instance. It cannot contain spaces or commas.": "الخادم يجب أن يكون اسماً مثل localhost أو DBSERVER، أو \u2068DBSERVER\\SQLEXPRESS\u2069 للنسخة المسمّاة. لا يمكن أن يحتوي على مسافات أو فواصل.",
+    "The server should be a name like localhost or DBSERVER, or DBSERVER\\SQLEXPRESS for a named instance. It cannot contain spaces.": "الخادم يجب أن يكون اسماً مثل localhost أو DBSERVER، أو \u2068DBSERVER\\SQLEXPRESS\u2069 للنسخة المسمّاة. لا يمكن أن يحتوي على مسافات.",
     "The database computer should be a name like localhost or db.example.com, or a number like 192.168.1.20. It cannot contain spaces.": "جهاز قاعدة البيانات يجب أن يكون اسماً مثل localhost أو db.example.com، أو رقماً مثل 192.168.1.20. لا يمكن أن يحتوي على مسافات.",
     "Please give the job a name.": "اكتب اسماً للمهمة.",
     "The job name is too long or contains a character that cannot be used.": "اسم المهمة طويل جداً أو يحتوي على حرف لا يمكن استخدامه.",
@@ -818,7 +832,6 @@ const ARABIC = (() => {
     "This job's script file is missing. Open the job with Change and save it again.": "ملف التشغيل الخاص بهذه المهمة مفقود. افتح المهمة من «تعديل» واحفظها من جديد.",
     "Prepared the job so this computer can run it by itself.": "جُهّزت المهمة ليشغّلها هذا الجهاز من تلقاء نفسه.",
     "Set the job to connect with your Windows sign-in, so no password is stored.": "ضُبطت المهمة لتتصل بحسابك في Windows، فلا تُحفظ أي كلمة مرور.",
-    "Saved the database password in this computer's PostgreSQL password file.": "حُفظت كلمة مرور قاعدة البيانات في ملف كلمات المرور الخاص بـ PostgreSQL على هذا الجهاز.",
     "Saved the database password in the job's own folder.": "حُفظت كلمة مرور قاعدة البيانات في مجلد المهمة نفسها.",
     "Saved the email password in the job's folder.": "حُفظت كلمة مرور البريد في مجلد المهمة.",
     "Added the job to this computer's schedule.": "أُضيفت المهمة إلى جدول هذا الجهاز.",
@@ -833,8 +846,8 @@ const ARABIC = (() => {
 
   // Sentences with a changing part. `t` translates a part that is itself a sentence or a label.
   const RULES = [
-    [/^That address is for (.+), but this job is set up for (.+)\. Go back one step if the database type is wrong\.$/,
-      (m, t) => `هذا العنوان خاص بـ ${t(m[1])}، لكن هذه المهمة معدّة لـ ${t(m[2])}. ارجع خطوة واحدة إذا كان نوع قاعدة البيانات غير صحيح.`],
+    [/^That connection string is for (.+), but this job is set up for (.+)\. Go back one step if the database type is wrong\.$/,
+      (m, t) => `نص الاتصال هذا خاص بـ ${t(m[1])}، لكن هذه المهمة معدّة لـ ${t(m[2])}. ارجع خطوة واحدة إذا كان نوع قاعدة البيانات غير صحيح.`],
     [/^First run: (.+) at (\d\d:\d\d) \((.+)\)\.$/, (m) => `أول تشغيل: ${dayWord(m[1])} الساعة ${m[2]} (${fromNow(m[3])}).`],
     [/^"(.+)" also runs at (\d\d:\d\d) on the same database\. Two jobs at the same time can make one of them wait or fail\.$/,
       (m) => `"${iso(m[1])}" تعمل أيضاً الساعة ${m[2]} على قاعدة البيانات نفسها. تشغيل مهمتين في الوقت نفسه قد يجعل إحداهما تنتظر أو تفشل.`],
@@ -863,6 +876,7 @@ const ARABIC = (() => {
     [/^now (\d\d:\d\d)$/, (m) => "الآن " + m[1]],
     [/^started (.+)$/, (m) => "بدأت " + when(m[1])],
     [/^Next: (.+)$/, (m) => "القادم: " + dayWord(m[1])],
+    [/^(.+)\. (\d+) SQL files? on the (.+) database (.+), on (.+)\.$/, (m, t) => `${days(m[1])}. ${count(m[2], FILE)} على قاعدة بيانات ${t(m[3])} باسم ${iso(m[4])}، على ${iso(m[5])}.`],
     [/^(.+)\. (\d+) SQL files? on the (.+) database (.+)\.$/, (m, t) => `${days(m[1])}. ${count(m[2], FILE)} على قاعدة بيانات ${t(m[3])} باسم ${iso(m[4])}.`],
     [/^(.+) is switched (on|off)$/, (m) => iso(m[1]) + (m[2] === "on" ? " مفعّلة" : " متوقفة")],
     [/^Delete (.+)\?$/, (m, t) => `حذف ${iso(t(m[1]))}؟`],
@@ -963,7 +977,7 @@ const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DAYS_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const STEPS = ["Computer", "Database type", "Connection", "Schedule", "Email (optional)", "SQL files", "Check and finish"];
-const FIELD_STEP = { name: 0, folder: 0, engine: 1, client: 1, host: 2, port: 2, db: 2, user: 2, password: 2, time: 3, days: 3,
+const FIELD_STEP = { name: 0, folder: 0, engine: 1, client: 1, host: 2, port: 2, db: 2, user: 2, password: 2, ssl: 2, time: 3, days: 3,
   mail_to: 4, mail_from: 4, mail_server: 4, mail_password: 4, files: 5 };
 
 let S = { system: null, jobs: [], schedule_error: null };
@@ -1282,7 +1296,7 @@ function jobRow(j) {
     <div class="clock">${esc(j.time)}<small>${esc(next)}</small></div>
     <div>
       <div class="jobname"><bdi>${esc(j.name)}</bdi></div>
-      <div class="sub">${esc(daysText(j.days))}. ${esc(plural(j.files.length, "SQL file"))} on the ${esc(j.engine_label)} database ${esc(j.db)}.</div>
+      <div class="sub">${esc(daysText(j.days))}. ${esc(plural(j.files.length, "SQL file"))} on the ${esc(j.engine_label)} database ${esc(j.db)}, on ${esc(j.host)}.</div>
     </div>
     <div class="side">
       <button type="button" class="switch" role="switch" aria-checked="${j.enabled}" data-act="${j.enabled ? "pause" : "resume"}" data-id="${esc(j.id)}"
@@ -1390,7 +1404,7 @@ function blankSetup() {
   const e0 = sys.engines.find((e) => e.found && e.found.length) || sys.engines[0];
   return { mode: "new", id: null, step: 0, reached: 0, target: sys.os, name: suggestName(), nameTouched: false, folder: "",
     engine: e0.id, client: (e0.found[0] || ""), clientInfo: null, auth: e0.id === "mssql" && sys.os === "windows" ? "windows" : "password",
-    host: "localhost", port: e0.port || "", db: "", user: "", password: "",
+    host: "localhost", port: e0.port || "", db: "", user: "", password: "", ssl: "",
     hasPw: false, conn: null, connSkip: false, time: freeTime("02:00", null), days: [0, 1, 2, 3, 4, 5, 6], enabled: true,
     mail: { when: "off", to: "", from: "", server: "", port: "587", ssl: true, user: "", password: "", preset: "" },
     hasMailPw: false, mailTest: null, files: [], msg: null, busy: false };
@@ -1398,7 +1412,7 @@ function blankSetup() {
 function setupFromJob(j) {
   const w = blankSetup();
   Object.assign(w, { mode: "edit", id: j.id, reached: 6, target: j.target, name: j.name, engine: j.engine, client: j.client, auth: j.auth || "password", host: j.host,
-    port: j.port, db: j.db, user: j.user, hasPw: j.has_db_password, time: j.time, days: j.days.slice(), enabled: j.enabled,
+    port: j.port, db: j.db, user: j.user, ssl: j.ssl || "", hasPw: j.has_db_password, time: j.time, days: j.days.slice(), enabled: j.enabled,
     hasMailPw: j.has_mail_password, connSkip: true, mailSkip: true });
   w.mail = Object.assign(w.mail, j.mail, { password: "" });
   const known = { "smtp.gmail.com": "gmail", "smtp-mail.outlook.com": "outlook", "smtp.office365.com": "m365" };
@@ -1416,8 +1430,10 @@ const UNDO = {
   mysql: "If any file has an error, the job stops right there. MySQL can only undo row changes made since the last create, alter or drop command. Everything before such a command stays saved.",
 };
 
+let connDraft = "";   // what is typed in the connection string box. It can hold a password, so it is never kept.
 function renderSetup() {
   const w = W;
+  if (w.step !== 2) connDraft = "";
   const last = w.step === 6;
   const minutesLeft = Math.max(1, Math.round([1, 1, 1, .5, .5, .5, .5].slice(w.step).reduce((a, b) => a + b, 0)));
   const prog = `<div class="prog"><span>Step ${w.step + 1} of 7</span><span>${last ? "Last step" : "About " + plural(minutesLeft, "minute") + " left"}</span>
@@ -1518,11 +1534,17 @@ function stepEngine() {
 
 function stepDatabase() {
   const w = W, eng = engineInfo(), ms = w.engine === "mssql", winAuth = ms && w.target === "windows" && w.auth === "windows";
+  const example = { pg: "postgresql://user:password@host:5432/database", mysql: "mysql://user:password@host:3306/database",
+    mssql: "Server=host,1433;Database=name;User Id=user;Password=password" }[w.engine];
   let html = `<h1>Connect to the ${esc(eng.label)} database</h1>
-    <p class="lead">These are the same details you use in any other database tool. Whoever set up the database can tell you them.</p>
+    <p class="lead">This job gets its own connection. Use the same details you use in any other database tool: paste a connection string, or fill in the boxes yourself.</p>
     <div class="fields">
+      <label class="f connstr"><span>Connection string (optional)</span>
+        <span class="pw"><input type="text" id="connstr" data-raw value="${esc(connDraft)}" placeholder="${esc(example)}" autocomplete="off" spellcheck="false" dir="ltr">
+          <button type="button" class="btn" data-act="fillconn">Fill in the boxes</button></span>
+        <small>Paste it here and the boxes below fill in by themselves. It is only used to fill them in, and is not kept.</small></label>
       <div class="two">${input(ms ? "Server" : "Database computer", "host", { hint: ms
-          ? "Use localhost if SQL Server is on the same computer as the job. For a named instance, write it like DBSERVER\\SQLEXPRESS."
+          ? "The server name you type in SQL Server Management Studio. Use localhost if SQL Server is on the same computer as the job. For a named instance, write it like DBSERVER\\SQLEXPRESS."
           : "Use localhost if the database is on the same computer as the job." })}
         ${input("Port", "port", { hint: ms ? "Usually left empty." : "Usually " + eng.port + "." })}</div>
       ${input("Database name", "db")}`;
@@ -1535,9 +1557,16 @@ function stepDatabase() {
   if (!winAuth) {
     const user = input("User name", "user");
     if (local()) html += `<div class="two even">${user}${input("Password", "password", { type: "password", ph: w.hasPw ? "Leave empty to keep the saved password" : "",
-      hint: (w.engine === "pg" ? "Saved on this computer in PostgreSQL's own password file" : "Saved on this computer in the job's own folder")
-        + ", so the job can connect when nobody is there. It is not shown again." })}</div>`;
+      hint: "Saved on this computer in the job's own folder, so the job can connect when nobody is there. It is not shown again." })}</div>`;
     else html += user;
+  }
+  if (w.engine === "pg") {
+    const modes = [["", "Automatic: encrypted when the database offers it"], ["require", "Always encrypted"],
+      ["verify-full", "Always encrypted, and the database's certificate is checked"], ["disable", "Never encrypted"]];
+    if (w.ssl === "verify-ca") modes.splice(2, 0, ["verify-ca", "Always encrypted, and the certificate's issuer is checked"]);
+    html += `<label class="f"><span>Encryption</span><select data-act-change="ssl">${modes.map(([v, t]) =>
+      `<option value="${v}" ${(w.ssl || "") === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
+      <small>Often called SSL mode. Keep Automatic unless whoever runs the database asks for something else.</small></label>`;
   }
   if (local()) html += `<div><button class="btn" data-act="testconn">Test the connection</button></div>`;
   html += `</div>`;
@@ -1647,7 +1676,8 @@ function stepReview() {
     <dl class="review">
       ${row("Job", "<bdi>" + esc(w.name) + "</bdi><br><span class='sub'>" + esc(local() ? "Runs on this computer" : "For a different computer (" + otherLabel() + "), in " + w.folder) + "</span>", 0)}
       ${row("Database", esc(engineInfo().label) + ": " + esc(w.db) + " on " + esc(w.host) + (w.port ? ", port " + esc(w.port) : "") + "<br><span class='sub'>"
-        + (w.engine === "mssql" && w.auth === "windows" ? "with your Windows sign-in" : "as user " + esc(w.user)) + "</span>", 2)}
+        + (w.engine === "mssql" && w.auth === "windows" ? "with your Windows sign-in" : "as user " + esc(w.user)) + "</span>"
+        + (w.engine === "pg" && w.ssl ? "<br><span class='sub'>" + (w.ssl === "disable" ? "Never encrypted" : "Always encrypted") + "</span>" : ""), 2)}
       ${row("Schedule", esc(daysText(w.days)) + " at " + esc(w.time) + (local() ? "<br><span class='sub'>" + (w.enabled ? "Switched on straight away" : "Saved switched off") + "</span>" : ""), 3)}
       ${row("Email", esc(mailText), 4)}
       ${row("SQL files", "<ol>" + w.files.map((f) => "<li>" + esc(f.name) + "</li>").join("") + "</ol>", 5)}
@@ -1904,7 +1934,7 @@ function fail(text, bind, extra) {
 function payload() {
   const w = W;
   return { target: w.target, name: w.name, folder: w.folder, engine: w.engine, client: w.client, auth: w.auth, host: w.host, port: w.port, db: w.db, user: w.user,
-    password: w.password, time: w.time, days: w.days, enabled: w.enabled, job_id: w.id,
+    ssl: w.engine === "pg" ? (w.ssl || "") : "", password: w.password, time: w.time, days: w.days, enabled: w.enabled, job_id: w.id,
     mail: { when: w.mail.when, to: w.mail.to, from: w.mail.from, server: w.mail.server, port: w.mail.port, ssl: w.mail.ssl,
       user: w.mail.user, password: w.mail.password },
     files: w.files.map((f) => (f.existing ? { existing: f.existing } : { name: f.name, data: f.data })) };
@@ -2079,6 +2109,13 @@ const ACT = {
   pickclient: (d) => { W.client = d.value; W.clientInfo = null; W.msg = null; doCheckClient(); },
   checkclient: () => doCheckClient(),
   lookagain: async () => { await refresh(); if (!W.client) W.client = engineInfo().found[0] || ""; render(); },
+  fillconn: () => {
+    const box = $("#connstr"), text = box ? box.value : connDraft;
+    if (!text.trim()) return fail("Paste or type the connection string first, then press Fill in the boxes.", null);
+    const c = parseConn(text);
+    if (!c) return fail("That does not look like a connection string. Fill in the boxes below instead: the server, the database name, the user name and the password.", null);
+    applyConn(c);
+  },
   testconn: () => { const bad = checkStep(2); if (bad) return fail(bad[0], bad[1]); doTestConn(); },
   skipconn: () => { if (W.step === 4) W.mailSkip = true; else W.connSkip = true; W.msg = null; next(); },
   day: (d) => { const i = +d.value; W.days = W.days.includes(i) ? W.days.filter((x) => x !== i) : W.days.concat(i).sort(); W.msg = null; render(); },
@@ -2129,6 +2166,7 @@ document.addEventListener("click", (e) => {
   if (fn) fn(t.dataset, t);
 });
 document.addEventListener("input", (e) => {
+  if (e.target.id === "connstr") { connDraft = e.target.value; return; }
   const b = e.target.dataset && e.target.dataset.bind;
   if (!b || !W) return;
   const parts = b.split("."); let o = W;
@@ -2144,22 +2182,42 @@ document.addEventListener("input", (e) => {
 });
 // A database address copied from somewhere else ("postgres://user@host:5432/sales", or "Server=...;Database=...")
 // is split into the boxes, so nobody has to pick it apart by hand.
+// Understands the forms people copy from other tools: an address (postgresql://, mysql://, sqlserver://, with or
+// without jdbc:), a list of settings ("Server=...;Database=...;User Id=..." or "host=... dbname=..."), and a
+// command line (psql -h ..., mysql -h ..., sqlcmd -S ...).
 function parseConn(text) {
-  let s = String(text || "").trim();
+  let s = String(text || "").trim().replace(/^(["'])([\s\S]*)\1$/, "$2").trim();
   if (!s || s.length > 2000) return null;
-  s = s.replace(/^jdbc:/i, "");
+  const isUrl = /^(jdbc:)?[a-z][a-z0-9+.-]*:\/\//i.test(s);
+  if (/^jdbc:/i.test(s)) s = s.replace(/^jdbc:/i, "");
+  else if (!isUrl && /^(psql|mysql|mariadb|sqlcmd)(\.exe)?\s/i.test(s)) return parseCommand(s);
   const out = {}, dec = (x) => { try { return decodeURIComponent(x); } catch (e) { return x; } };
+  const yes = (v) => /^(true|yes|sspi|1|required?|on)$/i.test(v);
+  const sslMode = (v) => {
+    v = v.toLowerCase().replace(/_/g, "-");
+    if (["disable", "require", "verify-ca", "verify-full"].includes(v)) return v;
+    if (v === "disabled") return "disable";
+    if (v === "required" || v === "true") return "require";
+    if (v === "verify-identity") return "verify-full";
+    return "";   // allow, prefer and anything unknown: the client's own default
+  };
   const pairs = (list) => {
     for (const part of list) {
       const at = part.indexOf("="); if (at < 1) continue;
-      const k = part.slice(0, at).trim().toLowerCase(), v = part.slice(at + 1).trim().replace(/^(['"])(.*)\1$/, "$2");
+      const k = part.slice(0, at).trim().toLowerCase().replace(/[_\s]+/g, " "), v = part.slice(at + 1).trim().replace(/^(['"{])(.*)(['"}])$/, "$2");
       if (!v) continue;
-      if (["server", "data source", "host", "hostaddr", "address", "addr"].includes(k)) {
-        const m = /^(?:tcp:)?([^,]+?)(?:,(\d+))?$/.exec(v); if (m) { out.host = m[1].trim(); if (m[2]) out.port = m[2]; }
+      if (["server", "data source", "host", "hostaddr", "address", "addr", "network address", "servername"].includes(k)) {
+        const m = /^(?:tcp:)?([^,]+?)(?:\s*,\s*(\d+))?$/i.exec(v);
+        if (m) { out.host = m[1].trim(); if (m[2]) out.port = m[2]; if (m[2] || /^tcp:/i.test(v) || /\\/.test(v)) out.engine = out.engine || "mssql"; }
       } else if (k === "port") { if (/^\d+$/.test(v)) out.port = v; }
-      else if (["database", "dbname", "initial catalog", "databasename"].includes(k)) out.db = v;
+      else if (["database", "dbname", "initial catalog", "databasename"].includes(k)) { out.db = v; if (k === "dbname") out.engine = out.engine || "pg"; if (k === "initial catalog") out.engine = out.engine || "mssql"; }
       else if (["user id", "uid", "user", "username", "user name"].includes(k)) out.user = v;
       else if (["password", "pwd"].includes(k)) out.password = v;
+      else if (["integrated security", "trusted connection", "integratedsecurity"].includes(k)) { if (yes(v)) out.windows = true; out.engine = out.engine || "mssql"; }
+      else if (["sslmode", "ssl mode", "ssl-mode"].includes(k)) out.ssl = sslMode(v);
+      else if (k === "ssl" || k === "usessl") { if (yes(v) && out.ssl == null) out.ssl = "require"; }
+      else if (["trustservercertificate", "trust server certificate", "multipleactiveresultsets", "multisubnetfailover"].includes(k)) out.engine = out.engine || "mssql";
+      else if (k === "driver") { out.engine = out.engine || (/sql server/i.test(v) ? "mssql" : /postgres/i.test(v) ? "pg" : /mysql|mariadb/i.test(v) ? "mysql" : undefined); }
     }
   };
   const m = /^([a-z][a-z0-9+.-]*):\/\/(?:([^:@\/]*)(?::([^@\/]*))?@)?(\[[^\]]+\]|[^:\/?;,\s]+)(?::(\d+))?(?:\/([^?;\s]*))?(.*)$/i.exec(s);
@@ -2170,25 +2228,82 @@ function parseConn(text) {
     if (m[2]) out.user = dec(m[2]);
     if (m[3]) out.password = dec(m[3]);
     out.host = m[4]; if (m[5]) out.port = m[5]; if (m[6]) out.db = dec(m[6]);
-    pairs((m[7] || "").replace(/^[?;]/, "").split(/[;&]/));
-  } else if (/(^|[;\s])(server|data source|host|dbname|database|initial catalog)\s*=/i.test(s)) {
-    pairs(s.includes(";") ? s.split(";") : s.split(/\s+(?=[a-z]+\s*=)/i));
+    pairs((m[7] || "").replace(/^[?;]/, "").split(/[;&]/).map(dec));
+  } else if (/(^|[;\s])(server|data source|host|hostaddr|dbname|database|initial catalog)\s*=/i.test(s)) {
+    pairs(s.includes(";") ? (s.match(/(?:[^;{]|\{[^}]*\}?)+/g) || []) : s.split(/\s+(?=[a-z_]+\s*=)/i));
   } else return null;
+  if (out.host && /^\[.*\]$/.test(out.host)) out.host = out.host.slice(1, -1);
+  if (!out.engine) delete out.engine;
   return out.host ? out : null;
 }
-document.addEventListener("paste", (e) => {
-  if (!W || view !== "setup" || !e.target.dataset || e.target.dataset.bind !== "host") return;
-  const c = parseConn((e.clipboardData || window.clipboardData).getData("text"));
-  if (!c) return;
-  e.preventDefault();
+// "psql -h db.example.com -p 5432 -U report -d sales", and the same idea for mysql and sqlcmd.
+function parseCommand(s) {
+  const words = (s.match(/"[^"]*"|'[^']*'|\S+/g) || []).map((w) => w.replace(/^(["'])(.*)\1$/, "$2"));
+  const tool = words.shift().toLowerCase().replace(/\.exe$/, "");
+  const engine = tool === "psql" ? "pg" : tool === "sqlcmd" ? "mssql" : "mysql";
+  const out = { engine }, rest = [];
+  const flags = { pg: { "-h": "host", "--host": "host", "-p": "port", "--port": "port", "-U": "user", "--username": "user", "-d": "db", "--dbname": "db" },
+    mysql: { "-h": "host", "--host": "host", "-P": "port", "--port": "port", "-u": "user", "--user": "user", "-D": "db", "--database": "db" },
+    mssql: { "-S": "host", "-d": "db", "-U": "user", "-P": "password" } }[engine];
+  for (let i = 0; i < words.length; i++) {
+    let w = words[i], v = null;
+    const eq = /^(--[a-z-]+)=(.*)$/.exec(w);
+    if (eq) { w = eq[1]; v = eq[2]; }
+    else if (!flags[w] && /^-[A-Za-z]./.test(w) && flags[w.slice(0, 2)]) { v = w.slice(2); w = w.slice(0, 2); }
+    if (engine === "mssql" && w === "-E") { out.windows = true; continue; }
+    if (engine === "mysql" && /^(-p|--password)/.test(words[i])) { const pw = words[i].replace(/^(-p|--password=?)/, ""); if (pw) out.password = pw; continue; }
+    if (flags[w]) { if (v == null) v = words[++i]; if (v != null) out[flags[w]] = v; continue; }
+    if (!w.startsWith("-")) rest.push(w);
+  }
+  if (!out.db && rest.length && engine !== "mssql") out.db = rest[0];
+  if (engine === "pg" && !out.user && rest.length > 1) out.user = rest[1];
+  if (engine === "pg" && out.db && /^[a-z]+:\/\//i.test(out.db)) return parseConn(out.db);
+  if (engine === "mssql" && out.host) {
+    const m = /^(?:tcp:)?(.+?)(?:\s*,\s*(\d+))?$/i.exec(out.host); out.host = m[1]; if (m[2]) out.port = m[2];
+  }
+  if (out.port && !/^\d+$/.test(out.port)) delete out.port;
+  return out.host ? out : null;
+}
+// Puts a pasted connection into the boxes. A string for a different kind of database switches the job to that kind.
+function applyConn(c) {
+  let warn = "";
+  if (c.engine && c.engine !== W.engine) {
+    const e = engineInfo(c.engine);
+    const client = local() ? (e.found[0] || "") : (W.target === "windows" ? e.default_win : e.default_unix);
+    if (client) {
+      W.engine = c.engine; W.client = client; W.clientInfo = null; W.hasPw = false; W.ssl = "";
+      W.auth = "password";
+    } else {
+      warn = "That connection string is for " + e.label + ", but this job is set up for " + engineInfo().label + ". Go back one step if the database type is wrong.";
+    }
+  }
   W.host = c.host;
-  if (c.port) W.port = c.port;
+  W.port = c.port || engineInfo().port || "";
   if (c.db) W.db = c.db;
-  if (c.user) { W.user = c.user; if (W.engine === "mssql") W.auth = "password"; }
-  if (c.password && local()) W.password = c.password;
+  if (W.engine === "mssql") {
+    if (c.windows && W.target === "windows") W.auth = "windows";
+    else if (c.user) W.auth = "password";
+    if (c.windows && W.target !== "windows") warn = warn || "That connection string signs in with a Windows account, which only works for a job on Windows. Type a database user name and password instead.";
+  }
+  if (c.user) W.user = c.user;
+  // A password typed for the connection before this one must not be sent to the new one.
+  W.password = c.password && local() ? c.password : "";
+  if (W.engine === "pg" && c.ssl != null) W.ssl = c.ssl;
+  connDraft = "";
   W.conn = null; W.connSkip = false; W.msg = null; render(); saveDraftSoon();
-  if (c.engine && c.engine !== W.engine) toast("That address is for " + engineInfo(c.engine).label + ", but this job is set up for " + engineInfo().label + ". Go back one step if the database type is wrong.", true);
-  else toast("Filled in from what you pasted. Check each box.");
+  const needsPw = local() && !(W.engine === "mssql" && W.auth === "windows") && !W.password && !W.hasPw;
+  if (warn) toast(warn, true);
+  else toast(needsPw ? "Filled in from the connection string. It had no password, so type the password, then test the connection."
+    : "Filled in from the connection string. Check each box, then test the connection.");
+  const focus = document.querySelector(needsPw ? '[data-bind="password"]' : '[data-act="testconn"]'); if (focus) focus.focus();
+}
+document.addEventListener("paste", (e) => {
+  const inBox = e.target.id === "connstr", inHost = e.target.dataset && e.target.dataset.bind === "host";
+  if (!W || view !== "setup" || W.step !== 2 || !(inBox || inHost)) return;
+  const c = parseConn((e.clipboardData || window.clipboardData).getData("text"));
+  if (!c) return;   // not a connection string: it is pasted as ordinary text
+  e.preventDefault();
+  applyConn(c);
 });
 // The sending address is suggested from the receiving one, and the provider is worked out from the address.
 function inferMail(bind) {
@@ -2218,8 +2333,10 @@ document.addEventListener("change", (e) => {
   }
   // Redrawn a moment later, once the keyboard has moved to the next box, so that box keeps the keyboard.
   if (e.target.dataset && (e.target.dataset.bind === "mail.from" || e.target.dataset.bind === "mail.to") && W && inferMail(e.target.dataset.bind)) setTimeout(() => { if (W && view === "setup") render(); }, 0);
+  if (e.target.dataset && e.target.dataset.actChange === "ssl" && W) { W.ssl = e.target.value; W.conn = null; W.connSkip = false; W.msg = null; saveDraftSoon(); }
   if (e.target.dataset && e.target.dataset.bind === "host" && W) {
-    const hp = /^([^\s:\/\\,]+):(\d{2,5})$/.exec(W.host.trim());
+    // "db.example.com:5432", or the SQL Server way, "DBSERVER,1433": the port moves to its own box.
+    const hp = /^([^\s:\/\\,]+):(\d{2,5})$/.exec(W.host.trim()) || (W.engine === "mssql" ? /^(?:tcp:)?([^,]+?)\s*,\s*(\d{2,5})$/i.exec(W.host.trim()) : null);
     if (hp) { W.host = hp[1]; W.port = hp[2]; setTimeout(() => { if (W && view === "setup") render(); }, 0); }
   }
   if (e.target.dataset && (e.target.dataset.actChange === "hour" || e.target.dataset.actChange === "minute") && W) {
@@ -2231,6 +2348,7 @@ document.addEventListener("change", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && $("#modal").innerHTML) $("#modal").innerHTML = "";
+  if (e.key === "Enter" && view === "setup" && e.target.id === "connstr") { e.preventDefault(); if (e.target.value.trim()) ACT.fillconn(); return; }
   if (e.key === "Enter" && view === "setup" && e.target.tagName === "INPUT" && e.target.type !== "file") { e.preventDefault(); (W.step === 6 ? finish : next)(); }
 });
 

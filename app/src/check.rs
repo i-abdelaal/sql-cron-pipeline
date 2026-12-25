@@ -16,7 +16,10 @@ pub const WIN_BAD: &str = "\"%!^&<>|";
 
 static EMAIL_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$").unwrap());
 pub static HOST_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9._:-]+$").unwrap());
-static MSSQL_HOST_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9._:\\$-]+$").unwrap());
+static MSSQL_HOST_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z0-9._:\\$()-]+$").unwrap());
+static MSSQL_COMMA_PORT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?)\s*,\s*(\d{1,5})$").unwrap());
+/// How PostgreSQL may be told to encrypt the connection. Empty means the client's own default.
+pub const PG_SSL_MODES: [&str; 4] = ["disable", "require", "verify-ca", "verify-full"];
 static TIME_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([01]\d|2[0-3]):[0-5]\d$").unwrap());
 static LEADING_NUMBER_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d+[_\-\s.]+").unwrap());
 static UNSAFE_NAME_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[^A-Za-z0-9._-]+").unwrap());
@@ -94,13 +97,24 @@ pub fn normalize_connection(body: &Value, target: &str) -> R<Map<String, Value>>
     c.insert("engine".into(), json!(engine));
     let client = text_field(body, "client", &format!("The location of {}", sp.tool), target, true, 400)?;
     c.insert("client".into(), json!(client));
-    let host = text_field(body, "host", "The database computer", target, true, 200)?;
+    let mut host = text_field(body, "host", "The database computer", target, true, 200)?;
+    let mut port_in = s(body, "port").trim().to_string();
+    if engine == "mssql" {
+        // SQL Server tools write the port after a comma: "DBSERVER,1433".
+        if let Some(c) = MSSQL_COMMA_PORT_RE.captures(&host) {
+            let (h, p) = (c[1].to_string(), c[2].to_string());
+            if port_in.is_empty() {
+                port_in = p;
+            }
+            host = h;
+        }
+    }
     let host_ok = if engine == "mssql" { MSSQL_HOST_RE.is_match(&host) } else { HOST_RE.is_match(&host) };
     if !host_ok {
         if engine == "mssql" {
             return ferr(
                 "The server should be a name like localhost or DBSERVER, or DBSERVER\\SQLEXPRESS \
-                 for a named instance. It cannot contain spaces or commas.",
+                 for a named instance. It cannot contain spaces.",
                 "host",
             );
         }
@@ -111,10 +125,10 @@ pub fn normalize_connection(body: &Value, target: &str) -> R<Map<String, Value>>
         );
     }
     c.insert("host".into(), json!(host));
-    let port = if engine == "mssql" && s(body, "port").trim().is_empty() {
+    let port = if engine == "mssql" && port_in.is_empty() {
         String::new()
     } else {
-        port_field(body, "port", "The port", sp.port)?
+        port_field(&json!({ "port": port_in }), "port", "The port", sp.port)?
     };
     c.insert("port".into(), json!(port));
     c.insert("db".into(), json!(text_field(body, "db", "The database name", target, true, 200)?));
@@ -122,6 +136,9 @@ pub fn normalize_connection(body: &Value, target: &str) -> R<Map<String, Value>>
     c.insert("auth".into(), json!(if windows_auth { "windows" } else { "password" }));
     let user = if windows_auth { String::new() } else { text_field(body, "user", "The user name", target, true, 200)? };
     c.insert("user".into(), json!(user));
+    let ssl = s(body, "ssl").trim().to_lowercase();
+    let ssl = if engine == "pg" && PG_SSL_MODES.contains(&ssl.as_str()) { ssl } else { String::new() };
+    c.insert("ssl".into(), json!(ssl));
     Ok(c)
 }
 

@@ -46,7 +46,8 @@ scheduler starts them at the set time: that is the *cron job*.
 
 **Setting up**
 - Seven short steps, one question each
-- Paste a database address and every box fills in
+- Paste a connection string and every box fills in, or type the details yourself
+- Every job has its own connection and its own saved password
 - "Test the connection" before anything is saved
 - Any number of SQL files, in the order you want
 - A warning when two jobs would run at the same time
@@ -68,6 +69,17 @@ scheduler starts them at the set time: that is the *cron job*.
 ### The setup, one question at a time
 
 ![Step 4 of 7: choosing the time and the days](assets/schedule.png)
+
+### Connecting, from a connection string
+
+Paste the connection string you already use and the boxes fill in.
+
+![Step 3 of 7: the PostgreSQL boxes filled in from a pasted connection string](assets/connection.png)
+
+A SQL Server string switches the job to SQL Server. `Integrated Security`
+selects the Windows sign-in.
+
+![Step 3 of 7: the SQL Server boxes filled in, with the Windows sign-in selected](assets/connection-sql-server.png)
 
 ### In Arabic
 
